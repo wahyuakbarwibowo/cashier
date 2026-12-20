@@ -1,0 +1,21 @@
+[Unit]
+Description=AminMart Kasir API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+ExecStart=/usr/local/bin/kasir-api
+EnvironmentFile=/etc/kasir-api.env
+Environment=GOMEMLIMIT=200MiB
+MemoryMax=384M
+# User sementara tanpa hak; database diakses lewat password di EnvironmentFile.
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
