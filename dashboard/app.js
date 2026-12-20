@@ -1,0 +1,246 @@
+'use strict';
+
+const $ = (selector) => document.querySelector(selector);
+let token = sessionStorage.getItem('token');
+let stores = [];
+let accounts = [];
+let current = null; // toko yang sedang dibuka di dialog
+
+async function api(method, path, body) {
+  const response = await fetch('/v1' + path, {
+    method,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: body && JSON.stringify(body),
+  });
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  if (response.status === 401 && token) signOut();
+  throw new Error(data.error || 'Server tidak bisa dihubungi.');
+}
+
+// Semua data dari server dipasang sebagai teks, tidak pernah sebagai HTML.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+const date = (value) => (value ? new Date(value).toLocaleDateString('id-ID', { dateStyle: 'medium' }) : '–');
+const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD waktu lokal
+const isDue = (store) => store.next_follow_up && store.next_follow_up <= today();
+
+function table(headers, rows) {
+  return el('table', {},
+    el('thead', {}, el('tr', {}, ...headers.map((h) => el('th', { textContent: h })))),
+    el('tbody', {}, ...rows.map((cells) => el('tr', {}, ...cells.map((c) => el('td', {}, c))))));
+}
+
+function storeTable(list) {
+  return table(
+    ['Toko', 'Tahap', 'Follow-up', 'Akun', 'Produk', 'Login terakhir', 'Backup terakhir', ''],
+    list.map((s) => [
+      s.name + (s.is_active ? '' : ' (nonaktif)'),
+      s.stage,
+      el('span', { textContent: date(s.next_follow_up), className: isDue(s) ? 'due' : '' }),
+      String(s.users),
+      String(s.products),
+      date(s.last_login_at),
+      date(s.last_backup_at),
+      el('button', { type: 'button', textContent: 'Kelola', onclick: () => openStore(s).catch(show) }),
+    ]));
+}
+
+const views = {
+  ringkasan() {
+    const card = (label, value) => el('div', { className: 'card' }, el('b', { textContent: value }), label);
+    const due = stores.filter(isDue);
+    return [
+      el('div', { className: 'cards' },
+        card('Toko', stores.length),
+        card('Toko aktif (CRM)', stores.filter((s) => s.stage === 'aktif').length),
+        card('Trial', stores.filter((s) => s.stage === 'trial').length),
+        card('Akun', accounts.length),
+        card('Menunggu persetujuan', accounts.filter((a) => !a.is_approved && a.is_active).length)),
+      el('h2', { textContent: 'Perlu di-follow-up' }),
+      due.length ? storeTable(due) : el('p', { textContent: 'Tidak ada jadwal yang jatuh tempo.' }),
+    ];
+  },
+
+  toko() {
+    const form = el('form', { onsubmit: createStore },
+      el('input', { name: 'name', placeholder: 'Nama toko baru', required: true }), ' ',
+      el('button', { textContent: 'Tambah toko' }));
+    return [form, storeTable(stores)];
+  },
+
+  akun() {
+    const storeName = (id) => stores.find((s) => s.id === id)?.name ?? '–';
+    const action = (account) => {
+      if (account.role === 'super_admin') return '';
+      if (!account.is_approved) {
+        if (!account.store_id) {
+          // Pendaftar mandiri belum punya toko; pilih toko sekaligus menyetujui.
+          return el('select', {
+            ariaLabel: 'Setujui ke toko',
+            onchange: (e) => patchAccount(account, { store_id: e.target.value, is_approved: true }),
+          }, el('option', { value: '', textContent: 'Setujui ke toko…', disabled: true, selected: true }),
+          ...stores.map((s) => el('option', { value: s.id, textContent: s.name })));
+        }
+        return el('button', { type: 'button', textContent: 'Setujui', onclick: () => patchAccount(account, { is_approved: true }) });
+      }
+      return el('button', {
+        type: 'button',
+        textContent: account.is_active ? 'Nonaktifkan' : 'Aktifkan',
+        onclick: () => patchAccount(account, { is_active: !account.is_active }),
+      });
+    };
+    return [table(
+      ['Nama', 'Email', 'Peran', 'Toko', 'Status', 'Login terakhir', ''],
+      accounts.map((a) => [
+        a.full_name || '–', a.email, a.role, storeName(a.store_id),
+        !a.is_active ? 'Nonaktif' : a.is_approved ? 'Aktif' : 'Menunggu',
+        date(a.last_login_at), action(a),
+      ]))];
+  },
+};
+
+function render() {
+  const name = location.hash.slice(1) in views ? location.hash.slice(1) : 'ringkasan';
+  for (const link of document.querySelectorAll('nav a')) {
+    link.toggleAttribute('aria-current', link.hash === '#' + name);
+  }
+  $('#view').replaceChildren(...views[name]());
+}
+
+async function refresh() {
+  [stores, accounts] = await Promise.all([api('GET', '/admin/stores'), api('GET', '/admin/accounts')]);
+  $('#app').hidden = false;
+  $('#login').hidden = true;
+  render();
+}
+
+function show(error) {
+  const target = $('#detail').open ? $('#detail-error') : $('#message');
+  target.textContent = error.message;
+}
+
+function signOut() {
+  token = null;
+  sessionStorage.removeItem('token');
+  $('#detail').close();
+  $('#view').replaceChildren();
+  $('#app').hidden = true;
+  $('#login').hidden = false;
+}
+
+// Bungkus handler form/tombol: cegah kirim ganda dan tampilkan error.
+function run(action) {
+  return async (event) => {
+    event.preventDefault();
+    $('#message').textContent = $('#detail-error').textContent = '';
+    const button = event.submitter;
+    if (button) button.disabled = true;
+    try {
+      await action(event.target);
+    } catch (error) {
+      show(error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+}
+
+const createStore = run(async (form) => {
+  await api('POST', '/stores', { name: form.elements.name.value.trim() });
+  await refresh();
+});
+
+function patchAccount(account, changes) {
+  api('PATCH', `/profiles/${account.id}`, changes).then(refresh).catch(show);
+}
+
+async function openStore(store) {
+  current = store;
+  $('#detail-name').textContent = store.name;
+  $('#detail-error').textContent = '';
+  const crm = $('#crm').elements;
+  for (const field of ['stage', 'contact_name', 'contact_phone', 'next_follow_up']) {
+    crm[field].value = store[field] ?? '';
+  }
+  $('#toggle-store').textContent = store.is_active ? 'Nonaktifkan toko' : 'Aktifkan toko';
+  $('#plan').reset();
+  $('#note').reset();
+  $('#notes').replaceChildren();
+
+  const flags = await api('GET', `/stores/${store.id}/features`);
+  const plan = $('#plan').elements;
+  for (const flag of flags) plan[flag.feature_key].checked = flag.enabled;
+  // Server menyimpan batas eksklusif (awal hari berikutnya, WIB), sama seperti app.
+  const expiry = flags.find((f) => f.expires_at)?.expires_at;
+  if (expiry) plan.expires.value = new Date(Date.parse(expiry) - 1).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  await loadNotes();
+  $('#detail').showModal();
+}
+
+async function loadNotes() {
+  const notes = await api('GET', `/admin/stores/${current.id}/notes`);
+  $('#notes').replaceChildren(...notes.map((n) => el('li', { textContent: `${date(n.created_at)} — ${n.body}` })));
+}
+
+$('#login').onsubmit = run(async (form) => {
+  const { email, password } = form.elements;
+  const session = await api('POST', '/auth/login', { email: email.value, password: password.value });
+  token = session.token;
+  if (session.profile.role !== 'super_admin') {
+    await api('POST', '/auth/logout').catch(() => {});
+    token = null;
+    throw new Error('Dashboard ini hanya untuk super admin.');
+  }
+  sessionStorage.setItem('token', token);
+  form.reset();
+  await refresh();
+});
+
+$('#logout').onclick = async () => {
+  await api('POST', '/auth/logout').catch(() => {});
+  signOut();
+};
+
+$('#crm').onsubmit = run(async (form) => {
+  await api('PUT', `/admin/stores/${current.id}/crm`, Object.fromEntries(new FormData(form)));
+  await refresh();
+});
+
+$('#plan').onsubmit = run(async (form) => {
+  const { expires } = form.elements;
+  const expiresAt = expires.value
+    ? new Date(Date.parse(`${expires.value}T00:00:00+07:00`) + 86400000).toISOString()
+    : null;
+  await api('PUT', `/stores/${current.id}/features`, ['cloud_product_sync', 'cloud_backup'].map((key) => ({
+    feature_key: key, enabled: form.elements[key].checked, expires_at: expiresAt,
+  })));
+});
+
+$('#toggle-store').onclick = async () => {
+  if (current.is_active && !confirm(`Nonaktifkan ${current.name}? Semua akunnya kehilangan akses cloud.`)) return;
+  try {
+    await api('PATCH', `/stores/${current.id}`, { is_active: !current.is_active });
+    $('#detail').close();
+    await refresh();
+  } catch (error) {
+    show(error);
+  }
+};
+
+$('#note').onsubmit = run(async (form) => {
+  await api('POST', `/admin/stores/${current.id}/notes`, { body: form.elements.body.value });
+  form.reset();
+  await loadNotes();
+});
+
+$('#close').onclick = () => $('#detail').close();
+window.onhashchange = () => token && render();
+
+if (token) refresh().catch((error) => { $('#login').hidden = false; show(error); });
+else $('#login').hidden = false;

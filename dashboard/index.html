@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AminMart Admin</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="message" role="status"></p>
+
+<form id="login" hidden>
+  <h1>AminMart Admin</h1>
+  <label>Email <input name="email" type="email" autocomplete="username" required></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+  <button>Masuk</button>
+</form>
+
+<div id="app" hidden>
+  <header>
+    <strong>AminMart Admin</strong>
+    <nav>
+      <a href="#ringkasan">Ringkasan</a>
+      <a href="#toko">Toko &amp; CRM</a>
+      <a href="#akun">Akun</a>
+    </nav>
+    <button id="logout" type="button">Keluar</button>
+  </header>
+  <main id="view"></main>
+</div>
+
+<dialog id="detail">
+  <h2 id="detail-name"></h2>
+  <p id="detail-error" role="alert"></p>
+
+  <form id="crm">
+    <label>Tahap
+      <select name="stage">
+        <option value="prospek">Prospek</option>
+        <option value="trial">Trial</option>
+        <option value="aktif">Aktif</option>
+        <option value="berhenti">Berhenti</option>
+      </select>
+    </label>
+    <label>Nama kontak <input name="contact_name"></label>
+    <label>No. HP <input name="contact_phone" type="tel"></label>
+    <label>Follow-up berikutnya <input name="next_follow_up" type="date"></label>
+    <button>Simpan CRM</button>
+  </form>
+
+  <form id="plan">
+    <h3>Paket Pro</h3>
+    <label class="check"><input name="cloud_product_sync" type="checkbox"> Sinkronisasi produk</label>
+    <label class="check"><input name="cloud_backup" type="checkbox"> Backup cloud</label>
+    <label>Berlaku sampai (kosong = tanpa batas) <input name="expires" type="date"></label>
+    <button>Simpan paket</button>
+    <button type="button" id="toggle-store"></button>
+  </form>
+
+  <form id="note">
+    <h3>Riwayat follow-up</h3>
+    <textarea name="body" rows="3" required aria-label="Catatan baru"></textarea>
+    <button>Tambah catatan</button>
+  </form>
+  <ul id="notes"></ul>
+
+  <button type="button" id="close">Tutup</button>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

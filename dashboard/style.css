@@ -1,0 +1,26 @@
+:root { color-scheme: light dark; --accent: #c2186f; --line: #8884 }
+* { box-sizing: border-box }
+body { font: 15px/1.5 system-ui, sans-serif; margin: 0 }
+[hidden] { display: none !important }
+header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: .75rem 1rem; border-bottom: 1px solid var(--line) }
+nav { display: flex; gap: 1rem; flex: 1 }
+a { color: inherit }
+a[aria-current] { color: var(--accent); font-weight: 600 }
+main { padding: 1rem; overflow-x: auto }
+input, select, textarea, button { font: inherit; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 6px }
+button { cursor: pointer; background: var(--accent); border-color: var(--accent); color: #fff }
+label { display: grid; gap: .2rem; margin-bottom: .6rem }
+label.check { display: flex; gap: .5rem; align-items: center }
+#login { max-width: 20rem; margin: 4rem auto; padding: 0 1rem; display: grid }
+#message:empty, #detail-error:empty { display: none }
+#message, #detail-error { margin: 0; padding: .5rem 1rem; background: #c2186f22 }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: .75rem }
+.card b { display: block; font-size: 1.8rem }
+table { border-collapse: collapse; width: 100%; white-space: nowrap }
+th, td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--line) }
+.due { color: var(--accent); font-weight: 600 }
+dialog { width: min(34rem, 94vw); border: 1px solid var(--line); border-radius: 10px }
+dialog form { border-bottom: 1px solid var(--line); padding-bottom: 1rem; margin-bottom: 1rem }
+textarea { width: 100% }
+#notes { padding-left: 1.2rem; white-space: pre-wrap }
