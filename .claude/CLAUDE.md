@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Aminmart Cashier** — Android POS + PPOB app for small retail businesses. Kotlin + Jetpack Compose + Room (SQLite). Offline-first: transactions live in a local DB per store; Supabase handles login, staff/tenant management, cloud backup, and product sync. UI in Indonesian.
+**Aminmart Cashier** — Android POS + PPOB app for small retail businesses. Kotlin + Jetpack Compose + Room (SQLite). Offline-first: transactions live in a local DB per store; a Go API (`server/`, PostgreSQL) handles login, staff/tenant management, cloud backup, and product sync. UI in Indonesian.
 
 ## Development Commands
 
@@ -61,7 +61,7 @@ app/src/main/kotlin/.../aminmartkasir/
 │   │   ├── AppDatabase.kt       # Room DB per store, version 16, explicit Migration objects
 │   │   ├── dao/                 # 19 DAOs
 │   │   └── entity/              # 20 Room entities
-│   ├── remote/                  # Supabase: AuthManager, AccountManager, FeatureAccessManager
+│   ├── remote/                  # API client: ApiClient, AuthManager, AccountManager, FeatureAccessManager
 │   ├── sync/                    # ProductSyncWorker (WorkManager)
 │   └── repository/              # Repository per domain
 ├── ui/
@@ -101,12 +101,13 @@ All screen state lives in ViewModels (no shared state/global store, except `Auth
 - **Shift Management**: `ShiftEntity` tracks cash drawer sessions (opening/counted cash, expected vs difference, open/closed status). Expected cash counts only payment methods with `PaymentMethodEntity.isCash`.
 - **Global Search**: `GlobalSearchViewModel` runs DB-backed cross-entity search (products, sales, customers, etc.) from `GlobalSearchScreen`.
 
-### Supabase (server)
+### Server (`server/`)
 
-- Schema lives in `supabase/migrations/` (numbered SQL, applied manually by the operator) and edge functions in `supabase/functions/`. Add a new numbered file; never edit an applied migration.
-- Access control is enforced by RLS + triggers on the server; UI role checks (`AppMenus.kt`) are convenience only.
-- Roles: `super_admin`, `admin`, `kasir`. `AuthManager` keeps a cached profile so the POS works offline; only a 400/401 on refresh ends the session.
-- Product sync: metadata is last-write-wins on `sync_updated_at` (server clamps future timestamps). Stock is synced as deltas: `ProductEntity.syncedStock` is the last stock agreed with the cloud, `stock - syncedStock` is pushed via RPC `add_product_stock`, and pulls keep unpushed local deltas. Upserts never send `stock`.
+- Go `net/http` + pgx + PostgreSQL. SQL migrations in `server/migrations/` are embedded and applied at startup. Add a new numbered file; never edit an applied one.
+- Access control lives in the Go handlers (`accounts.go`, `stores.go`, `data.go`); UI role checks (`AppMenus.kt`) are convenience only.
+- Test: `TEST_DATABASE_URL=<empty db> go test ./...`. Deploy: `server/deploy.sh` (see `docs/setup-server.md`).
+- Roles: `super_admin`, `admin`, `kasir`. `AuthManager` keeps a cached profile so the POS works offline; only a 401 ends the session.
+- Product sync: metadata is last-write-wins on `sync_updated_at` (server clamps future timestamps). Stock is synced as deltas: `ProductEntity.syncedStock` is the last stock agreed with the cloud, `stock - syncedStock` is pushed to `.../stock`, and pulls keep unpushed local deltas. `PUT` on a product never changes stock.
 
 ### Navigation
 

@@ -58,7 +58,8 @@ app/release/
 # Kotlin compiler session cache
 .kotlin/
 
-# Supabase CLI local cache
-supabase/.temp/
 .vercel
 .env*
+
+# Supabase CLI local cache (sisa checkout lama)
+supabase/.temp/
