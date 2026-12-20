@@ -83,9 +83,13 @@ const views = {
           // Pendaftar mandiri belum punya toko; pilih toko sekaligus menyetujui.
           return el('select', {
             ariaLabel: 'Setujui ke toko',
-            onchange: (e) => patchAccount(account, { store_id: e.target.value, is_approved: true }),
-          }, el('option', { value: '', textContent: 'Setujui ke toko…', disabled: true, selected: true }),
-          ...stores.map((s) => el('option', { value: s.id, textContent: s.name })));
+            onchange: (e) => {
+              const [store_id, role] = e.target.value.split(' ');
+              patchAccount(account, { store_id, role, is_approved: true });
+            },
+          }, el('option', { value: '', textContent: 'Setujui sebagai…', disabled: true, selected: true }),
+          ...stores.flatMap((s) => ['admin', 'kasir'].map((role) =>
+            el('option', { value: `${s.id} ${role}`, textContent: `${role} di ${s.name}` }))));
         }
         return el('button', { type: 'button', textContent: 'Setujui', onclick: () => patchAccount(account, { is_approved: true }) });
       }
@@ -116,7 +120,7 @@ function render() {
 async function refresh() {
   [stores, accounts] = await Promise.all([api('GET', '/admin/stores'), api('GET', '/admin/accounts')]);
   $('#app').hidden = false;
-  $('#login').hidden = true;
+  $('#login').hidden = $('#register').hidden = true;
   render();
 }
 
@@ -131,7 +135,13 @@ function signOut() {
   $('#detail').close();
   $('#view').replaceChildren();
   $('#app').hidden = true;
-  $('#login').hidden = false;
+  showGuest();
+}
+
+function showGuest() {
+  const registering = location.hash === '#daftar';
+  $('#register').hidden = !registering;
+  $('#login').hidden = registering;
 }
 
 // Bungkus handler form/tombol: cegah kirim ganda dan tampilkan error.
@@ -202,6 +212,15 @@ $('#login').onsubmit = run(async (form) => {
   await refresh();
 });
 
+$('#register').onsubmit = run(async (form) => {
+  const { full_name, email, password, confirm } = form.elements;
+  if (password.value !== confirm.value) throw new Error('Password tidak sama.');
+  await api('POST', '/auth/register', { full_name: full_name.value, email: email.value, password: password.value });
+  form.reset();
+  location.hash = '#masuk';
+  $('#message').textContent = 'Pendaftaran berhasil. Tunggu persetujuan admin, lalu masuk lewat aplikasi Aminmart Kasir.';
+});
+
 $('#logout').onclick = async () => {
   await api('POST', '/auth/logout').catch(() => {});
   signOut();
@@ -240,7 +259,11 @@ $('#note').onsubmit = run(async (form) => {
 });
 
 $('#close').onclick = () => $('#detail').close();
-window.onhashchange = () => token && render();
+window.onhashchange = () => {
+  if (token) return render();
+  $('#message').textContent = '';
+  showGuest();
+};
 
-if (token) refresh().catch((error) => { $('#login').hidden = false; show(error); });
-else $('#login').hidden = false;
+if (token) refresh().catch((error) => { showGuest(); show(error); });
+else showGuest();
