@@ -178,6 +178,9 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) error {
 	if _, err := a.db.Exec(r.Context(), `DELETE FROM sessions WHERE expires_at < now()`); err != nil {
 		return err
 	}
+	if _, err := a.db.Exec(r.Context(), `UPDATE users SET last_login_at = now() WHERE id = $1`, p.ID); err != nil {
+		return err
+	}
 	token, err := a.newToken(r.Context(), p.ID, "session", sessionTTL)
 	if err != nil {
 		return err

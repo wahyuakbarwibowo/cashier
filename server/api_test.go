@@ -120,6 +120,24 @@ func TestAPI(t *testing.T) {
 	call(400, "", "POST", "/v1/auth/reset", m{"token": reset, "password": "rahasia456"}, nil)
 	call(401, kasirToken, "GET", "/v1/me", nil, nil)
 
+	// Dashboard hanya untuk super admin.
+	crm := "/v1/admin/stores/" + storeA.ID
+	call(403, admin, "GET", "/v1/admin/stores", nil, nil)
+	call(403, admin, "PUT", crm+"/crm", m{"stage": "aktif"}, nil)
+	call(204, root, "PUT", crm+"/crm", m{"stage": "trial", "next_follow_up": "2027-01-05"}, nil)
+	call(400, root, "PUT", crm+"/crm", m{"stage": "ngawur"}, nil)
+	call(204, root, "POST", crm+"/notes", m{"body": "Sudah ditelepon"}, nil)
+	call(400, root, "POST", crm+"/notes", m{"body": "  "}, nil)
+	var notes []Note
+	call(200, root, "GET", crm+"/notes", nil, &notes)
+	var summaries []StoreSummary
+	call(200, root, "GET", "/v1/admin/stores", nil, &summaries)
+	var accounts []Account
+	call(200, root, "GET", "/v1/admin/accounts", nil, &accounts)
+	if len(notes) != 1 || len(summaries) != 2 || len(accounts) != 5 {
+		t.Fatalf("dashboard: %d catatan, %d toko, %d akun", len(notes), len(summaries), len(accounts))
+	}
+
 	// Toko nonaktif kehilangan akses; akun dinonaktifkan kehilangan sesi.
 	call(204, root, "PATCH", "/v1/stores/"+storeA.ID, m{"is_active": false}, nil)
 	call(403, admin, "GET", products, nil, nil)
