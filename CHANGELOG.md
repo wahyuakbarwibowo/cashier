@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.0] - 2026-12-20
 
+### Added
+- Dashboard web super admin: ringkasan tenant, CRM toko, paket Pro, dan persetujuan akun.
+
 ### Changed
 - Backend pindah dari Supabase ke server sendiri (API Go + PostgreSQL). Semua akun dan toko dibuat ulang; versi lama tidak bisa online lagi.
 - Setelah update, pengguna masuk ulang; data kasir di HP bisa disalin ke toko baru.

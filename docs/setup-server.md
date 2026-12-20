@@ -18,3 +18,6 @@ Isi `SMTP_*` di `/etc/kasir-api.env`, lalu `sudo systemctl restart kasir-api`.
 
 ## Pengujian
 `TEST_DATABASE_URL=postgres://...database-kosong go test ./...` di folder `server/`.
+
+## Dashboard web (`dashboard/`)
+Khusus super admin: ringkasan, toko dan CRM, serta akun. Deploy dari folder `dashboard/` dengan `vercel deploy --prod`. Request `/v1/*` diteruskan Vercel ke API, jadi HTTPS API harus sudah aktif.

@@ -35,8 +35,6 @@ firebase-app.json
 **/api_keys.xml
 **/google_maps_api_key.xml
 
-# Supabase / SaaS v2 secrets
-supabase.properties
 admin-web/.env
 admin-web/.env.local
 admin-web/.env*.local
@@ -60,6 +58,3 @@ app/release/
 
 .vercel
 .env*
-
-# Supabase CLI local cache (sisa checkout lama)
-supabase/.temp/
