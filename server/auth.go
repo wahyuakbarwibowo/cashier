@@ -128,6 +128,9 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) error {
 		FullName string `json:"full_name"`
 		Email    string `json:"email"`
 		Password string `json:"password"`
+		// Diisi oleh portal: daftar sebagai tenant baru (toko + admin pemilik).
+		StoreName string `json:"store_name"`
+		Phone     string `json:"phone"`
 	}
 	if err := decode(w, r, maxBody, &in); err != nil {
 		return err
@@ -135,10 +138,40 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) error {
 	if !a.limiter.allow("register:"+clientIP(r), 10) {
 		return errTooMany
 	}
-	if _, err := insertUser(r.Context(), a.db, in.FullName, in.Email, in.Password, "kasir", nil, false); err != nil {
+	storeName := strings.TrimSpace(in.StoreName)
+	if storeName == "" {
+		if _, err := insertUser(r.Context(), a.db, in.FullName, in.Email, in.Password, "kasir", nil, false); err != nil {
+			return err
+		}
+		return noContent(w)
+	}
+	if err := a.registerTenant(r.Context(), storeName, strings.TrimSpace(in.Phone), in.FullName, in.Email, in.Password); err != nil {
 		return err
 	}
 	return noContent(w)
+}
+
+// registerTenant membuat toko dan akun admin yang masih menunggu persetujuan,
+// sekaligus mengisi kontak di CRM. Gagal satu, batal semua.
+func (a *App) registerTenant(ctx context.Context, storeName, phone, fullName, email, password string) error {
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var storeID string
+	if err := tx.QueryRow(ctx, `INSERT INTO stores (name, phone) VALUES ($1, $2) RETURNING id`, storeName, phone).
+		Scan(&storeID); err != nil {
+		return err
+	}
+	if _, err := insertUser(ctx, tx, fullName, email, password, "admin", &storeID, false); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO store_crm (store_id, contact_name, contact_phone) VALUES ($1, $2, $3)`,
+		storeID, strings.TrimSpace(fullName), phone); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // Dipakai saat email tidak terdaftar, supaya lama respons tidak membocorkan keberadaan akun.

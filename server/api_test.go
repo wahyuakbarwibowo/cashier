@@ -138,6 +138,16 @@ func TestAPI(t *testing.T) {
 		t.Fatalf("dashboard: %d catatan, %d toko, %d akun", len(notes), len(summaries), len(accounts))
 	}
 
+	// Daftar tenant: toko dan admin pending; email ganda tidak meninggalkan toko yatim.
+	tenant := m{"store_name": "Toko Baru", "phone": "0800", "full_name": "Pemilik", "email": "owner@example.com", "password": "rahasia123"}
+	call(204, "", "POST", "/v1/auth/register", tenant, nil)
+	call(409, "", "POST", "/v1/auth/register", tenant, nil)
+	call(403, "", "POST", "/v1/auth/login", m{"email": "owner@example.com", "password": "rahasia123"}, nil)
+	call(200, root, "GET", "/v1/admin/stores", nil, &summaries)
+	if len(summaries) != 3 || summaries[0].ContactName != "Pemilik" || summaries[0].Users != 1 {
+		t.Fatalf("daftar tenant: %+v", summaries)
+	}
+
 	// Toko nonaktif kehilangan akses; akun dinonaktifkan kehilangan sesi.
 	call(204, root, "PATCH", "/v1/stores/"+storeA.ID, m{"is_active": false}, nil)
 	call(403, admin, "GET", products, nil, nil)

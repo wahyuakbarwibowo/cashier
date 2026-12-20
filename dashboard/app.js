@@ -213,12 +213,15 @@ $('#login').onsubmit = run(async (form) => {
 });
 
 $('#register').onsubmit = run(async (form) => {
-  const { full_name, email, password, confirm } = form.elements;
+  const { store_name, phone, full_name, email, password, confirm } = form.elements;
   if (password.value !== confirm.value) throw new Error('Password tidak sama.');
-  await api('POST', '/auth/register', { full_name: full_name.value, email: email.value, password: password.value });
+  await api('POST', '/auth/register', {
+    store_name: store_name.value, phone: phone.value,
+    full_name: full_name.value, email: email.value, password: password.value,
+  });
   form.reset();
   location.hash = '#masuk';
-  $('#message').textContent = 'Pendaftaran berhasil. Tunggu persetujuan admin, lalu masuk lewat aplikasi Aminmart Kasir.';
+  $('#message').textContent = 'Pendaftaran berhasil. Toko Anda menunggu persetujuan; setelah disetujui, masuk lewat aplikasi Aminmart Kasir.';
 });
 
 $('#logout').onclick = async () => {
