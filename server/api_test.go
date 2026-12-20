@@ -1,0 +1,128 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+)
+
+// Butuh database kosong: TEST_DATABASE_URL=postgres://... go test ./...
+func TestAPI(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL tidak diisi")
+	}
+	ctx := context.Background()
+	db, err := openDB(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	app := &App{db: db}
+	if err := app.createSuperAdmin(ctx, "root@example.com", "rahasia123"); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(app.routes())
+	defer server.Close()
+
+	call := func(want int, token, method, path string, body, into any) {
+		t.Helper()
+		payload, _ := json.Marshal(body)
+		req, _ := http.NewRequest(method, server.URL+path, bytes.NewReader(payload))
+		req.Header.Set("Authorization", "Bearer "+token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if res.StatusCode != want {
+			var failure map[string]string
+			_ = json.NewDecoder(res.Body).Decode(&failure)
+			t.Fatalf("%s %s: status %d, mau %d (%s)", method, path, res.StatusCode, want, failure["error"])
+		}
+		if into != nil {
+			if err := json.NewDecoder(res.Body).Decode(into); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	type m = map[string]any
+	login := func(email string) string {
+		var out struct{ Token string }
+		call(200, "", "POST", "/v1/auth/login", m{"email": email, "password": "rahasia123"}, &out)
+		return out.Token
+	}
+
+	root := login("root@example.com")
+	var storeA, storeB Store
+	call(201, root, "POST", "/v1/stores", m{"name": "Toko A"}, &storeA)
+	call(201, root, "POST", "/v1/stores", m{"name": "Toko B"}, &storeB)
+	var adminA Profile
+	call(201, root, "POST", "/v1/profiles", m{"email": "a@example.com", "password": "rahasia123", "role": "admin", "store_id": storeA.ID}, &adminA)
+	call(201, root, "POST", "/v1/profiles", m{"email": "b@example.com", "password": "rahasia123", "role": "admin", "store_id": storeB.ID}, nil)
+	admin, other := login("a@example.com"), login("b@example.com")
+
+	// Daftar mandiri berstatus pending.
+	call(204, "", "POST", "/v1/auth/register", m{"email": "baru@example.com", "password": "rahasia123"}, nil)
+	call(409, "", "POST", "/v1/auth/register", m{"email": "BARU@example.com", "password": "rahasia123"}, nil)
+	call(403, "", "POST", "/v1/auth/login", m{"email": "baru@example.com", "password": "rahasia123"}, nil)
+	call(401, "", "POST", "/v1/auth/login", m{"email": "baru@example.com", "password": "salah"}, nil)
+
+	// Admin hanya boleh menambah kasir di tokonya dan tidak bisa menyentuh toko lain.
+	call(403, admin, "POST", "/v1/profiles", m{"email": "x@example.com", "password": "rahasia123", "role": "admin", "store_id": storeA.ID}, nil)
+	call(403, admin, "POST", "/v1/profiles", m{"email": "x@example.com", "password": "rahasia123", "role": "kasir", "store_id": storeB.ID}, nil)
+	var kasir Profile
+	call(201, admin, "POST", "/v1/profiles", m{"email": "k@example.com", "password": "rahasia123", "role": "kasir", "store_id": storeA.ID}, &kasir)
+	kasirToken := login("k@example.com")
+	call(403, kasirToken, "PATCH", "/v1/profiles/"+adminA.ID, m{"is_active": false}, nil)
+	call(403, other, "PATCH", "/v1/profiles/"+kasir.ID, m{"is_active": false}, nil)
+	call(403, other, "DELETE", "/v1/profiles/"+kasir.ID, nil, nil)
+	call(403, admin, "POST", "/v1/stores", m{"name": "Toko C"}, nil)
+
+	// Fitur berbayar, produk, dan stok delta.
+	products := "/v1/stores/" + storeA.ID + "/products"
+	product := products + "/11111111-1111-1111-1111-111111111111"
+	call(403, admin, "GET", products, nil, nil)
+	call(204, root, "PUT", "/v1/stores/"+storeA.ID+"/features", []m{
+		{"feature_key": featureSync, "enabled": true}, {"feature_key": featureBackup, "enabled": true}}, nil)
+	call(204, kasirToken, "PUT", product, Product{Name: "Gula", Stock: 99, SyncUpdatedAt: 1}, nil)
+	var stock map[string]int
+	call(200, kasirToken, "POST", product+"/stock", m{"delta": 10}, &stock)
+	call(200, admin, "POST", product+"/stock", m{"delta": -3}, &stock)
+	if stock["stock"] != 7 {
+		t.Fatalf("stok %d, mau 7", stock["stock"])
+	}
+	var list []Product
+	call(200, admin, "GET", products, nil, &list)
+	if len(list) != 1 || list[0].Stock != 7 {
+		t.Fatalf("daftar produk salah: %+v", list)
+	}
+	call(403, other, "GET", products, nil, nil)
+	call(403, other, "PUT", product, Product{Name: "Curi"}, nil)
+
+	backup := "/v1/stores/" + storeA.ID + "/backup"
+	call(403, kasirToken, "GET", backup, nil, nil)
+	call(404, admin, "GET", backup, nil, nil)
+	call(204, admin, "PUT", backup, m{"products": []m{}}, nil)
+	call(200, admin, "GET", backup, nil, nil)
+
+	// Token reset sekali pakai dan mengeluarkan sesi lama.
+	reset, err := app.newToken(ctx, kasir.ID, "reset", resetTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(401, reset, "GET", "/v1/me", nil, nil)
+	call(204, "", "POST", "/v1/auth/reset", m{"token": reset, "password": "rahasia456"}, nil)
+	call(400, "", "POST", "/v1/auth/reset", m{"token": reset, "password": "rahasia456"}, nil)
+	call(401, kasirToken, "GET", "/v1/me", nil, nil)
+
+	// Toko nonaktif kehilangan akses; akun dinonaktifkan kehilangan sesi.
+	call(204, root, "PATCH", "/v1/stores/"+storeA.ID, m{"is_active": false}, nil)
+	call(403, admin, "GET", products, nil, nil)
+	call(200, root, "PATCH", "/v1/profiles/"+adminA.ID, m{"is_active": false}, nil)
+	call(401, admin, "GET", "/v1/me", nil, nil)
+}
