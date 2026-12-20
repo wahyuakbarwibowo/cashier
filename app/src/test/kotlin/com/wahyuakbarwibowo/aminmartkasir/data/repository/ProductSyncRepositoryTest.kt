@@ -283,7 +283,7 @@ class ProductSyncRepositoryTest {
             products += product.copy(stock = stock)
         }
 
-        override suspend fun addStock(remoteId: String, delta: Int): Int? {
+        override suspend fun addStock(storeId: String, remoteId: String, delta: Int): Int? {
             val index = products.indexOfFirst { it.remoteId == remoteId }
             if (index < 0) return null
             products[index] = products[index].copy(stock = products[index].stock + delta)

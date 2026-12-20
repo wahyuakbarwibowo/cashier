@@ -1,5 +1,6 @@
 package com.wahyuakbarwibowo.aminmartkasir.data.repository
 
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.ApiClient
 import com.google.gson.GsonBuilder
 import com.google.gson.InstanceCreator
 import com.wahyuakbarwibowo.aminmartkasir.data.local.AppDatabase
@@ -13,11 +14,8 @@ import androidx.room.withTransaction
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.FeatureAccess
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.FeatureAccessManager
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.PaidFeature
-import com.wahyuakbarwibowo.aminmartkasir.data.remote.SupabaseProvider
-import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import java.io.InputStream
 import java.io.OutputStream
@@ -40,19 +38,12 @@ class BackupRepository(
 
     suspend fun saveCloudBackup(storeId: String) = withContext(Dispatchers.IO) {
         featureAccess.requireFeature(storeId, PaidFeature.CLOUD_BACKUP)
-        val backup = CloudBackup(storeId, Json.parseToJsonElement(exportData()))
-        SupabaseProvider.client.postgrest.from("store_backups").upsert(backup) {
-            onConflict = "store_id"
-        }
+                ApiClient.request("PUT", "/v1/stores/$storeId/backup", exportData())
     }
 
     suspend fun restoreCloudBackup(storeId: String) = withContext(Dispatchers.IO) {
         featureAccess.requireFeature(storeId, PaidFeature.CLOUD_BACKUP)
-        val backup = SupabaseProvider.client.postgrest.from("store_backups")
-            .select { filter { eq("store_id", storeId) } }
-            .decodeList<CloudBackup>()
-            .firstOrNull() ?: throw IllegalStateException("Cadangan cloud belum tersedia.")
-        importData(backup.data.toString())
+        importData(ApiClient.request("GET", "/v1/stores/$storeId/backup"))
     }
 
     suspend fun exportData(): String = withContext(Dispatchers.IO) {

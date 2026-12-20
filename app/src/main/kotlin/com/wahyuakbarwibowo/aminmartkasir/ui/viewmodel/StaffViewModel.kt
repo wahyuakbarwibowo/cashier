@@ -1,14 +1,13 @@
 package com.wahyuakbarwibowo.aminmartkasir.ui.viewmodel
 
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.ApiClient
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.AccountManager
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.AuthManager
-import com.wahyuakbarwibowo.aminmartkasir.data.remote.SupabaseProvider
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.Store
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.UserProfile
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.UserRole
-import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -67,7 +66,7 @@ class StaffViewModel : ViewModel() {
             val msg = try {
                 block()
                 val profiles = AccountManager.listProfiles()
-                val stores = SupabaseProvider.client.postgrest.from("stores").select().decodeList<Store>()
+                val stores = ApiClient.get<List<Store>>("/v1/stores")
                 _uiState.update { it.copy(profiles = profiles, stores = stores) }
                 success
             } catch (e: Exception) {

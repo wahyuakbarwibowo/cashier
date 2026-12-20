@@ -2,6 +2,6 @@
 <!-- Android 11 ke bawah. Token sesi tidak ikut backup perangkat; data toko tetap ikut. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="auth_session.xml" />
-    <!-- Penyimpanan sesi bawaan supabase-kt (default SharedPreferences) -->
+    <!-- Sisa penyimpanan sesi versi lama -->
     <exclude domain="sharedpref" path="com.wahyuakbarwibowo.aminmartkasir_preferences.xml" />
 </full-backup-content>

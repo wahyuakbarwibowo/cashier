@@ -1,19 +1,18 @@
 package com.wahyuakbarwibowo.aminmartkasir.data.repository
 
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.ApiClient
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.ApiException
 import com.wahyuakbarwibowo.aminmartkasir.data.local.dao.ProductDao
 import com.wahyuakbarwibowo.aminmartkasir.data.local.entity.ProductEntity
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.FeatureAccessManager
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.FeatureAccess
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.PaidFeature
-import com.wahyuakbarwibowo.aminmartkasir.data.remote.SupabaseProvider
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.CloudProduct
-import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.postgrest.query.Order
 import java.util.UUID
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,63 +22,55 @@ interface ProductCloudDataSource {
     /** Upsert data produk tanpa kolom stock; baris baru mulai dari stok 0 di server. */
     suspend fun upsertProduct(product: CloudProduct)
     suspend fun getProducts(storeId: String): List<CloudProduct>
-    /** Tambahkan [delta] ke stok di server secara atomik; null bila produk tidak ada/ditolak RLS. */
-    suspend fun addStock(remoteId: String, delta: Int): Int?
+    /** Tambahkan [delta] ke stok di server secara atomik; null bila produk tidak ada. */
+    suspend fun addStock(storeId: String, remoteId: String, delta: Int): Int?
 }
 
-class SupabaseProductCloudDataSource : ProductCloudDataSource {
-    override suspend fun findProduct(storeId: String, remoteId: String): CloudProduct? =
-        SupabaseProvider.client.postgrest.from("products")
-            .select { filter {
-                eq("store_id", storeId)
-                eq("remote_id", remoteId)
-            } }
-            .decodeList<CloudProduct>()
-            .firstOrNull()
+class ApiProductCloudDataSource : ProductCloudDataSource {
+    private fun path(storeId: String) = "/v1/stores/$storeId/products"
 
-    override suspend fun upsertProduct(product: CloudProduct) {
-        // Stok hanya berubah lewat add_product_stock agar delta antarperangkat tidak saling timpa.
-        val row = JsonObject(Json.encodeToJsonElement(CloudProduct.serializer(), product).jsonObject - "stock")
-        SupabaseProvider.client.postgrest.from("products")
-            .upsert(row) { onConflict = "remote_id" }
+    override suspend fun findProduct(storeId: String, remoteId: String): CloudProduct? = try {
+        ApiClient.get<CloudProduct>("${path(storeId)}/$remoteId")
+    } catch (e: ApiException) {
+        if (e.status == 404) null else throw e
     }
 
-    override suspend fun addStock(remoteId: String, delta: Int): Int? =
-        SupabaseProvider.client.postgrest.rpc(
-            "add_product_stock",
-            buildJsonObject {
-                put("p_remote_id", remoteId)
-                put("p_delta", delta)
-            }
-        ).decodeAs<Int?>()
+    // Server mengabaikan stock di sini; stok hanya berubah lewat addStock.
+    override suspend fun upsertProduct(product: CloudProduct) {
+        ApiClient.request(
+            "PUT", "${path(product.storeId)}/${product.remoteId}",
+            ApiClient.json.encodeToString(CloudProduct.serializer(), product)
+        )
+    }
 
-    /** PostgREST memotong hasil di max_rows (1000), jadi ambil per halaman sampai habis. */
+    override suspend fun addStock(storeId: String, remoteId: String, delta: Int): Int? = try {
+        val response = ApiClient.request(
+            "POST", "${path(storeId)}/$remoteId/stock", buildJsonObject { put("delta", delta) }.toString()
+        )
+        ApiClient.json.parseToJsonElement(response).jsonObject.getValue("stock").jsonPrimitive.int
+    } catch (e: ApiException) {
+        if (e.status == 404) null else throw e
+    }
+
     override suspend fun getProducts(storeId: String): List<CloudProduct> {
         val all = mutableListOf<CloudProduct>()
-        var from = 0L
-        while (true) {
-            val page = SupabaseProvider.client.postgrest.from("products")
-                .select {
-                    filter { eq("store_id", storeId) }
-                    order("remote_id", Order.ASCENDING)
-                    range(from, from + PAGE_SIZE - 1)
-                }
-                .decodeList<CloudProduct>()
+        do {
+            val after = all.lastOrNull()?.let { "?after=${it.remoteId}" }.orEmpty()
+            val page = ApiClient.get<List<CloudProduct>>(path(storeId) + after)
             all += page
-            if (page.size < PAGE_SIZE) return all
-            from += PAGE_SIZE
-        }
+        } while (page.size == PAGE_SIZE)
+        return all
     }
 
     private companion object {
-        // Harus <= max_rows server supaya halaman penuh tidak disangka halaman terakhir.
-        const val PAGE_SIZE = 500L
+        // Harus sama dengan pageSize di server.
+        const val PAGE_SIZE = 500
     }
 }
 
 class ProductSyncRepository(
     private val productDao: ProductDao,
-    private val cloud: ProductCloudDataSource = SupabaseProductCloudDataSource(),
+    private val cloud: ProductCloudDataSource = ApiProductCloudDataSource(),
     private val featureAccess: FeatureAccess = FeatureAccessManager
 ) {
     companion object {
@@ -105,7 +96,7 @@ class ProductSyncRepository(
                     pushed++
                 }
             }
-            pushStock(product, existingRemote)
+            pushStock(storeId, product, existingRemote)
         }
 
         cloud.getProducts(storeId).forEach { remoteProduct ->
@@ -128,11 +119,11 @@ class ProductSyncRepository(
      * ponytail: tidak idempoten; bila respons RPC hilang di jaringan lalu sync diulang,
      * delta terkirim dua kali. Tambah op_id per delta + tabel log di server bila terjadi.
      */
-    private suspend fun pushStock(local: ProductEntity, remoteBefore: CloudProduct?) {
+    private suspend fun pushStock(storeId: String, local: ProductEntity, remoteBefore: CloudProduct?) {
         val base = local.syncedStock ?: remoteBefore?.stock ?: 0
         val delta = local.stock - base
         val serverStock = if (delta == 0) base else
-            cloud.addStock(requireNotNull(local.remoteId), delta) ?: error("Stok ${local.name} ditolak server")
+            cloud.addStock(storeId, requireNotNull(local.remoteId), delta) ?: error("Stok ${local.name} ditolak server")
         if (delta != 0 || local.syncedStock == null) {
             productDao.markStockPushed(local.id, local.stock, serverStock)
         }
