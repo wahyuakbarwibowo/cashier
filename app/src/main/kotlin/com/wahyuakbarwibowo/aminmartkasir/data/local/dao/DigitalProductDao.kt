@@ -6,16 +6,20 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DigitalProductDao {
-    @Query("SELECT * FROM digital_products ORDER BY sortOrder ASC, name ASC")
+    /** Termasuk yang sudah dihapus. */
+    @Query("SELECT * FROM digital_products")
+    suspend fun getAllDigitalProductsForBackup(): List<DigitalProductEntity>
+
+    @Query("SELECT * FROM digital_products WHERE isDeleted = 0 ORDER BY sortOrder ASC, name ASC")
     fun getAllDigitalProducts(): Flow<List<DigitalProductEntity>>
 
-    @Query("SELECT * FROM digital_products WHERE category = :category ORDER BY sortOrder ASC, name ASC")
+    @Query("SELECT * FROM digital_products WHERE isDeleted = 0 AND category = :category ORDER BY sortOrder ASC, name ASC")
     fun getDigitalProductsByCategory(category: String): Flow<List<DigitalProductEntity>>
 
     @Query("SELECT * FROM digital_products WHERE id = :id")
     suspend fun getDigitalProductById(id: Long): DigitalProductEntity?
 
-    @Query("SELECT * FROM digital_products WHERE instr(LOWER(name), LOWER(:query)) > 0 ORDER BY sortOrder ASC, name ASC")
+    @Query("SELECT * FROM digital_products WHERE isDeleted = 0 AND instr(LOWER(name), LOWER(:query)) > 0 ORDER BY sortOrder ASC, name ASC")
     fun searchDigitalProducts(query: String): Flow<List<DigitalProductEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -24,9 +28,6 @@ interface DigitalProductDao {
     @Update
     suspend fun update(digitalProduct: DigitalProductEntity)
 
-    @Delete
-    suspend fun delete(digitalProduct: DigitalProductEntity)
-
-    @Query("DELETE FROM digital_products WHERE id = :id")
+    @Query("UPDATE digital_products SET isDeleted = 1 WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

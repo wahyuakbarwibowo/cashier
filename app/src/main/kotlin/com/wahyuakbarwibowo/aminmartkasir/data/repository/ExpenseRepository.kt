@@ -45,7 +45,7 @@ class ExpenseRepository(private val expenseDao: ExpenseDao) {
     }
 
     suspend fun delete(expense: ExpenseEntity) {
-        expenseDao.delete(expense)
+        expenseDao.deleteById(expense.id)
     }
 
     suspend fun deleteById(id: Long) {

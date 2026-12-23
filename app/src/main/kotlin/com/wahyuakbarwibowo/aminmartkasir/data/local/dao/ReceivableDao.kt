@@ -6,25 +6,29 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ReceivableDao {
-    @Query("SELECT * FROM receivables ORDER BY createdAt DESC, id DESC")
+    /** Termasuk yang sudah dihapus. */
+    @Query("SELECT * FROM receivables")
+    suspend fun getAllReceivablesForBackup(): List<ReceivableEntity>
+
+    @Query("SELECT * FROM receivables WHERE isDeleted = 0 ORDER BY createdAt DESC, id DESC")
     fun getAllReceivables(): Flow<List<ReceivableEntity>>
 
-    @Query("SELECT * FROM receivables ORDER BY createdAt DESC, id DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM receivables WHERE isDeleted = 0 ORDER BY createdAt DESC, id DESC LIMIT :limit OFFSET :offset")
     suspend fun getReceivables(limit: Int, offset: Int): List<ReceivableEntity>
 
-    @Query("SELECT * FROM receivables WHERE status = :status ORDER BY createdAt DESC, id DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM receivables WHERE isDeleted = 0 AND status = :status ORDER BY createdAt DESC, id DESC LIMIT :limit OFFSET :offset")
     suspend fun getReceivablesByStatus(status: String, limit: Int, offset: Int): List<ReceivableEntity>
 
-    @Query("SELECT * FROM receivables WHERE customerId = :customerId ORDER BY createdAt DESC, id DESC")
+    @Query("SELECT * FROM receivables WHERE isDeleted = 0 AND customerId = :customerId ORDER BY createdAt DESC, id DESC")
     fun getReceivablesByCustomerId(customerId: Long): Flow<List<ReceivableEntity>>
 
     @Query("SELECT * FROM receivables WHERE id = :id")
     suspend fun getReceivableById(id: Long): ReceivableEntity?
 
-    @Query("SELECT * FROM receivables WHERE saleId = :saleId")
+    @Query("SELECT * FROM receivables WHERE isDeleted = 0 AND saleId = :saleId")
     suspend fun getReceivableBySaleId(saleId: Long): ReceivableEntity?
 
-    @Query("SELECT * FROM receivables WHERE status = :status ORDER BY dueDate ASC")
+    @Query("SELECT * FROM receivables WHERE isDeleted = 0 AND status = :status ORDER BY dueDate ASC")
     fun getReceivablesByStatus(status: String): Flow<List<ReceivableEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -33,8 +37,8 @@ interface ReceivableDao {
     @Update
     suspend fun update(receivable: ReceivableEntity)
 
-    @Delete
-    suspend fun delete(receivable: ReceivableEntity)
+    @Query("UPDATE receivables SET isDeleted = 1 WHERE id = :id")
+    suspend fun deleteById(id: Long)
 
     @Query("UPDATE receivables SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: String)

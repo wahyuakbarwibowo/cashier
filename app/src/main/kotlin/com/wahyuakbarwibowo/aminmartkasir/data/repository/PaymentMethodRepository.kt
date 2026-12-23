@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.Flow
 class PaymentMethodRepository(private val paymentMethodDao: PaymentMethodDao) {
     val allPaymentMethods: Flow<List<PaymentMethodEntity>> = paymentMethodDao.getAllPaymentMethods()
 
+    /** Termasuk yang sudah dihapus; penjualan lama masih merujuk ke sana. */
+    suspend fun getAllIncludingDeleted(): List<PaymentMethodEntity> = paymentMethodDao.getAllPaymentMethodsForBackup()
+
     suspend fun getPaymentMethodById(id: Long): PaymentMethodEntity? {
         return paymentMethodDao.getPaymentMethodById(id)
     }
@@ -20,7 +23,7 @@ class PaymentMethodRepository(private val paymentMethodDao: PaymentMethodDao) {
     }
 
     suspend fun delete(paymentMethod: PaymentMethodEntity) {
-        paymentMethodDao.delete(paymentMethod)
+        paymentMethodDao.deleteById(paymentMethod.id)
     }
 
     suspend fun deleteById(id: Long) {

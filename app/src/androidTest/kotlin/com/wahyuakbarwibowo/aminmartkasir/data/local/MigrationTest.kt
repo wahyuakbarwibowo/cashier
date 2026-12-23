@@ -16,7 +16,7 @@ class MigrationTest {
     private val migrations = arrayOf(
         AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12,
         AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15,
-        AppDatabase.MIGRATION_15_16
+        AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17
     )
 
     @get:Rule
@@ -25,7 +25,7 @@ class MigrationTest {
     @Test
     fun migrateFrom10ToLatestMatchesSchema() {
         helper.createDatabase(db, 10).close()
-        helper.runMigrationsAndValidate(db, 16, true, *migrations).close()
+        helper.runMigrationsAndValidate(db, 17, true, *migrations).close()
     }
 
     @Test
@@ -41,10 +41,12 @@ class MigrationTest {
             close()
         }
 
-        val migrated = helper.runMigrationsAndValidate(db, 16, true, *migrations)
+        val migrated = helper.runMigrationsAndValidate(db, 17, true, *migrations)
 
         assertEquals(listOf(7, 0, null), migrated.ints("SELECT syncedStock FROM products ORDER BY id"))
         assertEquals(listOf(1, 0), migrated.ints("SELECT isCash FROM payment_methods ORDER BY id"))
+
+        assertEquals(listOf(0), migrated.ints("SELECT isDeleted FROM customers"))
 
         migrated.execSQL("PRAGMA foreign_keys = ON")
         migrated.execSQL("DELETE FROM customers WHERE id = 1")

@@ -108,4 +108,35 @@ class ExcelBackupCodecTest {
         val restored = gson.fromJson(ExcelBackupCodec.read(edited.toByteArray().inputStream()), BackupData::class.java)
         assertEquals("Budi", restored.customers?.single()?.name)
     }
+
+    @Test
+    fun `imports files from versions without soft delete column`() {
+        val complete = ByteArrayOutputStream()
+        ExcelBackupCodec.write(complete, gson.toJson(BackupData(customers = listOf(CustomerEntity(id = 5, name = "Budi")))))
+        val customerSheet = "xl/worksheets/sheet${ExcelBackupCodec.sheetNames().indexOf("customers") + 1}.xml"
+        val old = ByteArrayOutputStream()
+        ZipInputStream(complete.toByteArray().inputStream()).use { input ->
+            ZipOutputStream(old).use { output ->
+                while (true) {
+                    val entry = input.nextEntry ?: break
+                    output.putNextEntry(ZipEntry(entry.name))
+                    val bytes = input.readBytes()
+                    if (entry.name == customerSheet) {
+                        val xml = String(bytes, StandardCharsets.UTF_8)
+                        val column = Regex("<c r=\"([A-Z]+)1\"[^>]*><is><t[^>]*>isDeleted</t></is></c>").find(xml)!!.groupValues[1]
+                        val stripped = xml.replace(Regex("<c r=\"$column[12]\"[^>]*><is><t[^>]*>[^<]*</t></is></c>"), "")
+                        assertTrue("isDeleted" !in stripped)
+                        output.write(stripped.toByteArray(StandardCharsets.UTF_8))
+                    } else {
+                        output.write(bytes)
+                    }
+                    output.closeEntry()
+                    input.closeEntry()
+                }
+            }
+        }
+
+        val restored = gson.fromJson(ExcelBackupCodec.read(old.toByteArray().inputStream()), BackupData::class.java)
+        assertEquals(CustomerEntity(id = 5, name = "Budi"), restored.customers?.single())
+    }
 }

@@ -39,7 +39,7 @@ make bundle-signed    # Signed AAB
 ```
 
 Package name: `com.wahyuakbarwibowo.aminmartkasir`
-DB name: one file per store via `TenantDatabaseFiles.name(storeId)` (Room, version 16)
+DB name: one file per store via `TenantDatabaseFiles.name(storeId)` (Room, version 17)
 
 ## Architecture
 
@@ -58,7 +58,7 @@ DB name: one file per store via `TenantDatabaseFiles.name(storeId)` (Room, versi
 app/src/main/kotlin/.../aminmartkasir/
 ├── data/
 │   ├── local/
-│   │   ├── AppDatabase.kt       # Room DB per store, version 16, explicit Migration objects
+│   │   ├── AppDatabase.kt       # Room DB per store, version 17, explicit Migration objects
 │   │   ├── dao/                 # 19 DAOs
 │   │   └── entity/              # 20 Room entities
 │   ├── remote/                  # API client: ApiClient, AuthManager, AccountManager, FeatureAccessManager
@@ -80,7 +80,7 @@ app/src/main/kotlin/.../aminmartkasir/
 
 ### Database
 
-`AppDatabase` keeps one instance per store (`synchronized` map). Get it via `AppDatabase.getDatabase(context, storeId)`. Current `version = 16`. **Schema changes use real `Migration` objects** (registered via `.addMigrations(...)` in `getDatabase`) for version 9 and above — adding entities/columns requires bumping `version` AND writing a `Migration(n, n+1)` object with the raw SQL. Do not wipe device data; data must survive upgrades. Versions 1-8 predate this policy and have no schema snapshots, so `.fallbackToDestructiveMigrationFrom(1..8)` is scoped to just those legacy starting versions to unblock devices stuck there — never widen that range going forward.
+`AppDatabase` keeps one instance per store (`synchronized` map). Get it via `AppDatabase.getDatabase(context, storeId)`. Current `version = 17`. **Schema changes use real `Migration` objects** (registered via `.addMigrations(...)` in `getDatabase`) for version 9 and above — adding entities/columns requires bumping `version` AND writing a `Migration(n, n+1)` object with the raw SQL. Do not wipe device data; data must survive upgrades. Versions 1-8 predate this policy and have no schema snapshots, so `.fallbackToDestructiveMigrationFrom(1..8)` is scoped to just those legacy starting versions to unblock devices stuck there — never widen that range going forward.
 
 20 entities (19 DAOs) including: `ProductEntity`, `ProductVariantEntity`, `SaleEntity`, `SaleItemEntity`, `PurchaseEntity`, `ReceivableEntity`, `PayableEntity`, `PhoneHistoryEntity`, `DigitalProductEntity`, `DigitalCategoryEntity`, `ExpenseEntity`, `CustomerPointsHistoryEntity`, `StockHistoryEntity`, `ShiftEntity`.
 
@@ -92,6 +92,7 @@ All screen state lives in ViewModels (no shared state/global store, except `Auth
 
 - **Auto-Receivables**: When sale payment < total, `SaleRepository` auto-creates a `ReceivableEntity`. Payment method containing "hutang" allows partial/zero payments. Payments use atomic SQL (`paidAmount = paidAmount + :x`).
 - **Stock writes**: Change stock only through DAO `@Transaction` helpers (`insertWithInitialStock`, `updateWithStockDelta`, `adjustStockWithHistory`, checkout in `SaleRepository`) so every change is a relative delta with a `StockHistoryEntity` row. Never write an absolute stock value read earlier.
+- **Soft delete**: Customers, suppliers, expenses, receivables, payment methods, digital products/categories, and products are only marked `isDeleted = 1`. Every list/total query must filter `isDeleted = 0`; lookups by id do not (history still shows names). Backups use the `...ForBackup()` queries, which include deleted rows.
 - **Product Variants**: `ProductVariantEntity` links to `ProductEntity`. Dual pricing: unit vs package (`package_price` / `package_qty`).
 - **Stock Validation**: `SaleRepository` re-checks stock inside the checkout transaction and throws when insufficient; line totals come from `productLineSubtotal()`.
 - **Backdate**: Sales and digital transactions accept custom dates.

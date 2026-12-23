@@ -11,14 +11,18 @@ data class CategoryExpenseDto(
 
 @Dao
 interface ExpenseDao {
-    @Query("SELECT * FROM expenses ORDER BY id DESC")
+    /** Termasuk yang sudah dihapus. */
+    @Query("SELECT * FROM expenses")
+    suspend fun getAllExpensesForBackup(): List<ExpenseEntity>
+
+    @Query("SELECT * FROM expenses WHERE isDeleted = 0 ORDER BY id DESC")
     fun getAllExpenses(): Flow<List<ExpenseEntity>>
 
-    @Query("SELECT * FROM expenses ORDER BY id DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM expenses WHERE isDeleted = 0 ORDER BY id DESC LIMIT :limit OFFSET :offset")
     suspend fun getExpenses(limit: Int, offset: Int): List<ExpenseEntity>
 
     @Query(
-        "SELECT * FROM expenses WHERE createdAt >= :startDateTime AND createdAt <= :endDateTime " +
+        "SELECT * FROM expenses WHERE isDeleted = 0 AND createdAt >= :startDateTime AND createdAt <= :endDateTime " +
             "ORDER BY id DESC LIMIT :limit OFFSET :offset"
     )
     suspend fun getExpensesByDateRange(
@@ -32,16 +36,16 @@ interface ExpenseDao {
     suspend fun getExpenseById(id: Long): ExpenseEntity?
 
 
-    @Query("SELECT SUM(amount) FROM expenses WHERE createdAt >= :startDate AND createdAt <= :endDate")
+    @Query("SELECT SUM(amount) FROM expenses WHERE isDeleted = 0 AND createdAt >= :startDate AND createdAt <= :endDate")
     suspend fun getTotalExpensesByDateRange(startDate: String, endDate: String): Double?
 
-    @Query("SELECT SUM(amount) FROM expenses")
+    @Query("SELECT SUM(amount) FROM expenses WHERE isDeleted = 0")
     suspend fun getTotalExpensesAllTime(): Double?
 
-    @Query("SELECT category, SUM(amount) as totalAmount FROM expenses WHERE createdAt >= :startDate AND createdAt <= :endDate GROUP BY category ORDER BY totalAmount DESC")
+    @Query("SELECT category, SUM(amount) as totalAmount FROM expenses WHERE isDeleted = 0 AND createdAt >= :startDate AND createdAt <= :endDate GROUP BY category ORDER BY totalAmount DESC")
     suspend fun getExpensesByCategoryByDateRange(startDate: String, endDate: String): List<CategoryExpenseDto>
 
-    @Query("SELECT category, SUM(amount) as totalAmount FROM expenses GROUP BY category ORDER BY totalAmount DESC")
+    @Query("SELECT category, SUM(amount) as totalAmount FROM expenses WHERE isDeleted = 0 GROUP BY category ORDER BY totalAmount DESC")
     suspend fun getExpensesByCategoryAllTime(): List<CategoryExpenseDto>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -50,9 +54,6 @@ interface ExpenseDao {
     @Update
     suspend fun update(expense: ExpenseEntity)
 
-    @Delete
-    suspend fun delete(expense: ExpenseEntity)
-
-    @Query("DELETE FROM expenses WHERE id = :id")
+    @Query("UPDATE expenses SET isDeleted = 1 WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

@@ -6,7 +6,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DigitalCategoryDao {
-    @Query("SELECT * FROM digital_categories ORDER BY sortOrder ASC, name ASC")
+    /** Termasuk yang sudah dihapus. */
+    @Query("SELECT * FROM digital_categories")
+    suspend fun getAllDigitalCategoriesForBackup(): List<DigitalCategoryEntity>
+
+    @Query("SELECT * FROM digital_categories WHERE isDeleted = 0 ORDER BY sortOrder ASC, name ASC")
     fun getAllDigitalCategories(): Flow<List<DigitalCategoryEntity>>
 
     @Query("SELECT * FROM digital_categories WHERE id = :id")
@@ -18,9 +22,6 @@ interface DigitalCategoryDao {
     @Update
     suspend fun update(digitalCategory: DigitalCategoryEntity)
 
-    @Delete
-    suspend fun delete(digitalCategory: DigitalCategoryEntity)
-
-    @Query("DELETE FROM digital_categories WHERE id = :id")
+    @Query("UPDATE digital_categories SET isDeleted = 1 WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

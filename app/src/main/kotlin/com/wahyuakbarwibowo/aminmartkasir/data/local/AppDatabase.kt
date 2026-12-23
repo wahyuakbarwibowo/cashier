@@ -33,7 +33,7 @@ import com.wahyuakbarwibowo.aminmartkasir.ui.viewmodel.ViewModelFactory
         StockHistoryEntity::class,
         ShiftEntity::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -150,6 +150,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Soft delete: penghapusan oleh pengguna hanya menandai baris agar bisa dipulihkan.
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf(
+                    "customers", "suppliers", "expenses", "receivables",
+                    "payment_methods", "digital_products", "digital_categories"
+                ).forEach { db.execSQL("ALTER TABLE $it ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0") }
+            }
+        }
+
         fun getDatabase(context: Context, storeId: String): AppDatabase {
             val name = TenantDatabaseFiles.name(storeId)
             return synchronized(this) {
@@ -162,7 +172,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     name
                     )
-                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
                     // Versi 1-8 mendahului histori Migration object (dulu pakai fallbackToDestructiveMigration
                     // tanpa batas); tidak ada schema snapshot untuk menulis migrasi asli, jadi scope destructive
                     // fallback hanya untuk versi lama ini. Versi 9+ tetap wajib Migration object di atas.

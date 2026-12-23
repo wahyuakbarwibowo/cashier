@@ -12,5 +12,8 @@ data class PaymentMethodEntity(
     val sortOrder: Int = 0,
     /** Uang masuk laci kas; dipakai untuk menghitung kas seharusnya saat tutup shift. */
     @ColumnInfo(defaultValue = "1")
-    val isCash: Boolean = true
+    val isCash: Boolean = true,
+    /** Soft delete: baris tetap disimpan, semua daftar dan total mengabaikannya. */
+    @ColumnInfo(defaultValue = "0")
+    val isDeleted: Boolean = false
 )

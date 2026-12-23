@@ -6,7 +6,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PaymentMethodDao {
-    @Query("SELECT * FROM payment_methods ORDER BY sortOrder ASC, name ASC")
+    /** Termasuk yang sudah dihapus. */
+    @Query("SELECT * FROM payment_methods")
+    suspend fun getAllPaymentMethodsForBackup(): List<PaymentMethodEntity>
+
+    @Query("SELECT * FROM payment_methods WHERE isDeleted = 0 ORDER BY sortOrder ASC, name ASC")
     fun getAllPaymentMethods(): Flow<List<PaymentMethodEntity>>
 
     @Query("SELECT * FROM payment_methods WHERE id = :id")
@@ -18,9 +22,6 @@ interface PaymentMethodDao {
     @Update
     suspend fun update(paymentMethod: PaymentMethodEntity)
 
-    @Delete
-    suspend fun delete(paymentMethod: PaymentMethodEntity)
-
-    @Query("DELETE FROM payment_methods WHERE id = :id")
+    @Query("UPDATE payment_methods SET isDeleted = 1 WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
