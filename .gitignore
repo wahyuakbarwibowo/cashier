@@ -63,3 +63,4 @@ app/release/
 /api.properties
 /server/deploy.env
 /dashboard/vercel.json
+/portal/vercel.json

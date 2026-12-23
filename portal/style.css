@@ -1,0 +1,30 @@
+:root { color-scheme: light dark; --accent: #c2186f; --line: #8884; --soft: #c2186f14 }
+* { box-sizing: border-box }
+body { font: 16px/1.6 system-ui, sans-serif; margin: 0 auto; max-width: 64rem; padding: 0 1rem 4rem }
+[hidden] { display: none !important }
+a { color: inherit }
+h1 { line-height: 1.2; text-wrap: balance }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 0 }
+nav { display: flex; gap: 1rem; align-items: center }
+.brand { display: flex; gap: .5rem; align-items: center; font-weight: 700; text-decoration: none }
+input, button, .button { font: inherit; padding: .6rem .9rem; border: 1px solid var(--line); border-radius: 8px }
+button, .button { display: inline-block; cursor: pointer; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; text-align: center; white-space: nowrap; text-decoration: none }
+button.plain { background: none; border-color: var(--line); color: inherit; font-weight: 400 }
+button:disabled { opacity: .6; cursor: default }
+label { display: grid; gap: .25rem; margin-bottom: .8rem }
+.narrow { max-width: 24rem; margin: 2rem auto; display: grid }
+#message { margin: 0; padding: .75rem 1rem; border-radius: 8px; background: var(--soft) }
+#message:empty { display: none }
+.hero { padding: 3rem 0 2rem; max-width: 40rem }
+.hero h1 { font-size: clamp(2rem, 6vw, 3.2rem); margin: 0 }
+.hero p { font-size: 1.15rem }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem }
+.plan { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem }
+.plan.current { border-color: var(--accent); background: var(--soft) }
+.plan h3 { margin: 0; font-size: 1.4rem }
+.plan p { margin: .25rem 0 }
+.plan ul { padding-left: 1.2rem; flex: 1 }
+#accounts { list-style: none; padding: 0 }
+#accounts li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .75rem 0; border-bottom: 1px solid var(--line) }
+#accounts span { flex: 1 1 14rem; overflow-wrap: anywhere }
+#add-cashier { max-width: 24rem }
