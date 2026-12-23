@@ -119,6 +119,11 @@ func (a *App) authenticated(h userHandler) handler {
 		if err != nil {
 			return err
 		}
+		// Sesi yang masih dipakai diperpanjang, supaya kasir aktif tidak tiba-tiba keluar.
+		if _, err := a.db.Exec(r.Context(), `UPDATE sessions SET expires_at = $2 WHERE token_hash = $1 AND expires_at < $3`,
+			tokenHash(bearer(r)), time.Now().Add(sessionTTL), time.Now().Add(sessionTTL-24*time.Hour)); err != nil {
+			return err
+		}
 		return h(w, r, me)
 	}
 }
@@ -186,7 +191,8 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if !a.limiter.allow("login:"+clientIP(r)+":"+email, 10) {
+	// Batas per IP mencegah percobaan dengan email yang diganti-ganti.
+	if !a.limiter.allow("login:"+clientIP(r), 100) || !a.limiter.allow("login:"+clientIP(r)+":"+email, 10) {
 		return errTooMany
 	}
 

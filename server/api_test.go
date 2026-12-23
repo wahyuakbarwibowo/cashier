@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -93,6 +94,12 @@ func TestAPI(t *testing.T) {
 	var stock map[string]int
 	call(200, kasirToken, "POST", product+"/stock", m{"delta": 10}, &stock)
 	call(200, admin, "POST", product+"/stock", m{"delta": -3}, &stock)
+	// Percobaan ulang dengan op_id sama tidak menambah dua kali.
+	op := m{"delta": 5, "op_id": "22222222-2222-2222-2222-222222222222"}
+	call(200, admin, "POST", product+"/stock", op, nil)
+	call(200, admin, "POST", product+"/stock", op, nil)
+	call(200, admin, "POST", product+"/stock", m{"delta": -5}, &stock)
+	call(404, admin, "POST", products+"/33333333-3333-3333-3333-333333333333/stock", op, nil)
 	if stock["stock"] != 7 {
 		t.Fatalf("stok %d, mau 7", stock["stock"])
 	}
@@ -109,6 +116,23 @@ func TestAPI(t *testing.T) {
 	call(404, admin, "GET", backup, nil, nil)
 	call(204, admin, "PUT", backup, m{"products": []m{}}, nil)
 	call(200, admin, "GET", backup, nil, nil)
+
+	// Backup lama bisa diaktifkan lagi setelah tertimpa.
+	adminStoreA := "/v1/admin/stores/" + storeA.ID
+	call(204, admin, "PUT", backup, m{"products": []m{{"id": 1}}}, nil)
+	call(204, admin, "PUT", backup, m{"products": []m{}}, nil)
+	var versions []BackupVersion
+	call(403, admin, "GET", adminStoreA+"/backups", nil, nil)
+	call(200, root, "GET", adminStoreA+"/backups", nil, &versions)
+	if len(versions) != 2 || versions[0].Products != 1 {
+		t.Fatalf("riwayat backup: %+v", versions)
+	}
+	call(204, root, "POST", fmt.Sprintf("%s/backups/%d/restore", adminStoreA, versions[0].ID), nil, nil)
+	var restored struct{ Products []m }
+	call(200, admin, "GET", backup, nil, &restored)
+	if len(restored.Products) != 1 {
+		t.Fatal("backup lama tidak aktif lagi")
+	}
 
 	// Token reset sekali pakai dan mengeluarkan sesi lama.
 	reset, err := app.newToken(ctx, kasir.ID, "reset", resetTTL)
@@ -168,6 +192,25 @@ func TestAPI(t *testing.T) {
 	if kept != 2 || len(summaries) != 2 {
 		t.Fatalf("soft delete: %d baris tersimpan, %d toko tampil", kept, len(summaries))
 	}
+
+	// Pulihkan: email yang sudah dipakai lagi ditolak, toko kembali bisa diakses.
+	var deleted []DeletedItem
+	call(200, root, "GET", "/v1/admin/deleted", nil, &deleted)
+	if len(deleted) != 2 {
+		t.Fatalf("data terhapus: %+v", deleted)
+	}
+	call(409, root, "POST", "/v1/admin/accounts/"+kasir.ID+"/restore", nil, nil)
+	call(204, root, "POST", "/v1/admin/stores/"+storeB.ID+"/restore", nil, nil)
+	call(404, root, "POST", "/v1/admin/stores/"+storeB.ID+"/restore", nil, nil)
+	call(200, other, "GET", storeBProducts, nil, nil)
+
+	// Super admin mengganti password: sesi lama dicabut, password baru berlaku.
+	password := "/v1/admin/accounts/" + adminA.ID + "/password"
+	call(403, admin, "PUT", password, m{"password": "gantibaru1"}, nil)
+	call(400, root, "PUT", password, m{"password": "lemah"}, nil)
+	call(204, root, "PUT", password, m{"password": "rahasia123"}, nil)
+	call(401, admin, "GET", "/v1/me", nil, nil)
+	admin = login("a@example.com")
 
 	// Toko nonaktif kehilangan akses; akun dinonaktifkan kehilangan sesi.
 	call(204, root, "PATCH", "/v1/stores/"+storeA.ID, m{"is_active": false}, nil)

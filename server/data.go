@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -13,6 +14,8 @@ const (
 	featureSync   = "cloud_product_sync"
 	featureBackup = "cloud_backup"
 	pageSize      = 500
+
+	backupVersions = 10 // versi lama yang disimpan per toko
 )
 
 type Product struct {
@@ -115,20 +118,26 @@ func (a *App) saveProduct(w http.ResponseWriter, r *http.Request, me Profile) er
 	return noContent(w)
 }
 
+// addStock aman diulang: op_id yang sudah diterapkan hanya mengembalikan stok terkini.
 func (a *App) addStock(w http.ResponseWriter, r *http.Request, me Profile) error {
 	storeID, err := a.requireFeature(r, me, featureSync)
 	if err != nil {
 		return err
 	}
 	var in struct {
-		Delta int `json:"delta"`
+		Delta int     `json:"delta"`
+		OpID  *string `json:"op_id"`
 	}
 	if err := decode(w, r, maxBody, &in); err != nil {
 		return err
 	}
 	var stock int
-	if err := a.db.QueryRow(r.Context(), `UPDATE products SET stock = stock + $3 WHERE store_id = $1 AND remote_id = $2
-		RETURNING stock`, storeID, r.PathValue("remoteID"), in.Delta).Scan(&stock); err != nil {
+	if err := a.db.QueryRow(r.Context(), `WITH op AS (
+			INSERT INTO stock_ops (remote_id, op_id, delta)
+			SELECT remote_id, COALESCE($4::uuid, gen_random_uuid()), $3 FROM products WHERE store_id = $1 AND remote_id = $2
+			ON CONFLICT DO NOTHING RETURNING delta)
+		UPDATE products SET stock = stock + COALESCE((SELECT delta FROM op), 0) WHERE store_id = $1 AND remote_id = $2
+		RETURNING stock`, storeID, r.PathValue("remoteID"), in.Delta, in.OpID).Scan(&stock); err != nil {
 		return err
 	}
 	return reply(w, http.StatusOK, map[string]int{"stock": stock})
@@ -167,9 +176,20 @@ func (a *App) saveBackup(w http.ResponseWriter, r *http.Request, me Profile) err
 	if err := decode(w, r, maxBackup, &data); err != nil {
 		return err
 	}
-	if _, err := a.db.Exec(r.Context(), `INSERT INTO store_backups (store_id, data) VALUES ($1, $2)
-		ON CONFLICT (store_id) DO UPDATE SET data = excluded.data, updated_at = now()`, storeID, []byte(data)); err != nil {
+	if err := a.replaceBackup(r.Context(), storeID, data); err != nil {
 		return err
 	}
 	return noContent(w)
+}
+
+// replaceBackup menyimpan backup baru dan memindahkan yang lama ke riwayat.
+func (a *App) replaceBackup(ctx context.Context, storeID string, data []byte) error {
+	batch := &pgx.Batch{}
+	batch.Queue(`INSERT INTO store_backup_history (store_id, data, created_at)
+		SELECT store_id, data, updated_at FROM store_backups WHERE store_id = $1 FOR UPDATE`, storeID)
+	batch.Queue(`INSERT INTO store_backups (store_id, data) VALUES ($1, $2)
+		ON CONFLICT (store_id) DO UPDATE SET data = excluded.data, updated_at = now()`, storeID, data)
+	batch.Queue(`DELETE FROM store_backup_history WHERE store_id = $1 AND id NOT IN
+		(SELECT id FROM store_backup_history WHERE store_id = $1 ORDER BY id DESC LIMIT $2)`, storeID, backupVersions)
+	return a.db.SendBatch(ctx, batch).Close()
 }

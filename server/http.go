@@ -64,6 +64,13 @@ func (a *App) routes() http.Handler {
 	private("GET /v1/admin/stores/{id}/notes", a.superAdmin(a.listNotes))
 	private("POST /v1/admin/stores/{id}/notes", a.superAdmin(a.addNote))
 
+	private("PUT /v1/admin/accounts/{id}/password", a.superAdmin(a.setPassword))
+	private("GET /v1/admin/deleted", a.superAdmin(a.listDeleted))
+	private("POST /v1/admin/stores/{id}/restore", a.superAdmin(a.restoreStore))
+	private("POST /v1/admin/accounts/{id}/restore", a.superAdmin(a.restoreAccount))
+	private("GET /v1/admin/stores/{id}/backups", a.superAdmin(a.listBackups))
+	private("POST /v1/admin/stores/{id}/backups/{backupID}/restore", a.superAdmin(a.restoreBackup))
+
 	private("GET /v1/profiles", a.listProfiles)
 	private("POST /v1/profiles", a.createProfile)
 	private("PATCH /v1/profiles/{id}", a.updateProfile)
