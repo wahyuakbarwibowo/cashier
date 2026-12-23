@@ -111,7 +111,7 @@ func (a *App) authenticated(h userHandler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		var me Profile
 		err := a.db.QueryRow(r.Context(), `SELECT `+profileColumns+` FROM sessions s JOIN users u ON u.id = s.user_id
-			WHERE s.token_hash = $1 AND s.kind = 'session' AND s.expires_at > now() AND u.is_active AND u.is_approved`,
+			WHERE s.token_hash = $1 AND s.kind = 'session' AND s.expires_at > now() AND u.is_active AND u.is_approved AND u.deleted_at IS NULL`,
 			tokenHash(bearer(r))).Scan(me.fields()...)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errUnauthorized
@@ -192,7 +192,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) error {
 
 	var p Profile
 	var hash string
-	err := a.db.QueryRow(r.Context(), `SELECT `+profileColumns+`, u.password_hash FROM users u WHERE u.email = $1`, email).
+	err := a.db.QueryRow(r.Context(), `SELECT `+profileColumns+`, u.password_hash FROM users u WHERE u.email = $1 AND u.deleted_at IS NULL`, email).
 		Scan(append(p.fields(), &hash)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		hash = string(dummyHash)

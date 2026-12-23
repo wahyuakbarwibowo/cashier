@@ -27,7 +27,7 @@ func canManage(me, target Profile) bool {
 
 func (a *App) listProfiles(w http.ResponseWriter, r *http.Request, me Profile) error {
 	rows, err := a.db.Query(r.Context(), `SELECT `+profileColumns+` FROM users u
-		WHERE $1 OR u.id = $2 OR u.store_id = $3 ORDER BY u.created_at DESC`,
+		WHERE u.deleted_at IS NULL AND ($1 OR u.id = $2 OR u.store_id = $3) ORDER BY u.created_at DESC`,
 		isSuperAdmin(me), me.ID, me.StoreID)
 	if err != nil {
 		return err
@@ -65,7 +65,7 @@ func (a *App) createProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 }
 
 func (a *App) findProfile(r *http.Request) (p Profile, err error) {
-	err = a.db.QueryRow(r.Context(), `SELECT `+profileColumns+` FROM users u WHERE u.id = $1`, r.PathValue("id")).
+	err = a.db.QueryRow(r.Context(), `SELECT `+profileColumns+` FROM users u WHERE u.id = $1 AND u.deleted_at IS NULL`, r.PathValue("id")).
 		Scan(p.fields()...)
 	return p, err
 }
@@ -115,6 +115,7 @@ func (a *App) updateProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 	return reply(w, http.StatusOK, next)
 }
 
+// deleteProfile adalah soft delete; sesinya dicabut agar akses langsung berhenti.
 func (a *App) deleteProfile(w http.ResponseWriter, r *http.Request, me Profile) error {
 	target, err := a.findProfile(r)
 	if err != nil {
@@ -123,7 +124,8 @@ func (a *App) deleteProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 	if !canManage(me, target) {
 		return errForbidden
 	}
-	if _, err := a.db.Exec(r.Context(), `DELETE FROM users WHERE id = $1`, target.ID); err != nil {
+	if _, err := a.db.Exec(r.Context(), `WITH revoked AS (DELETE FROM sessions WHERE user_id = $1)
+		UPDATE users SET deleted_at = now() WHERE id = $1`, target.ID); err != nil {
 		return err
 	}
 	return noContent(w)

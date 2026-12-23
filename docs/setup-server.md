@@ -8,6 +8,13 @@ API Go (`server/`) + PostgreSQL + Caddy di satu VPS Ubuntu, tanpa Docker.
 3. Di server: `sudo kasir-superadmin email@contoh.com`.
 4. Di app: masuk sebagai super admin, buat toko, aktifkan paket Pro, tambah admin.
 
+## Memulihkan data terhapus
+Hapus toko dan akun adalah soft delete (`deleted_at`). Untuk memulihkan, di server jalankan `sudo -u postgres psql kasir`:
+```sql
+UPDATE stores SET deleted_at = NULL WHERE id = '...';
+UPDATE users  SET deleted_at = NULL WHERE id = '...'; -- gagal bila emailnya sudah dipakai akun lain
+```
+
 ## Reset password lewat email (opsional)
 Isi `SMTP_*` di `/etc/kasir-api.env`, lalu `sudo systemctl restart kasir-api`.
 

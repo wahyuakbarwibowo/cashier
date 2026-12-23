@@ -79,8 +79,8 @@ const views = {
     const action = (account) => {
       if (account.role === 'super_admin') return '';
       if (!account.is_approved) {
-        if (!account.store_id) {
-          // Pendaftar mandiri belum punya toko; pilih toko sekaligus menyetujui.
+        if (!stores.some((s) => s.id === account.store_id)) {
+          // Pendaftar mandiri belum punya toko (atau tokonya dihapus); pilih toko sekaligus menyetujui.
           return el('select', {
             ariaLabel: 'Setujui ke toko',
             onchange: (e) => {
@@ -174,7 +174,7 @@ function patchAccount(account, changes) {
 }
 
 function deleteAccount(account) {
-  if (!confirm(`Hapus akun ${account.email}? Tidak bisa dibatalkan.`)) return;
+  if (!confirm(`Hapus akun ${account.email}? Akun langsung kehilangan akses; datanya tetap tersimpan di server.`)) return;
   api('DELETE', `/profiles/${account.id}`).then(refresh).catch(show);
 }
 
@@ -264,7 +264,7 @@ $('#toggle-store').onclick = async () => {
 };
 
 $('#delete-store').onclick = async () => {
-  const typed = prompt(`Produk cloud, backup, dan catatan ${current.name} ikut terhapus permanen. Akunnya tetap ada tanpa toko.\n\nKetik nama toko untuk menghapus:`);
+  const typed = prompt(`${current.name} hilang dari dashboard dan kehilangan akses cloud. Datanya tetap tersimpan di server.\n\nKetik nama toko untuk menghapus:`);
   if (typed === null) return;
   if (typed.trim() !== current.name.trim()) return show(new Error('Nama toko tidak cocok. Toko tidak dihapus.'));
   try {

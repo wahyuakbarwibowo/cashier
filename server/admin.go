@@ -52,11 +52,12 @@ func (a *App) adminStores(w http.ResponseWriter, r *http.Request, _ Profile) err
 	rows, err := a.db.Query(r.Context(), `SELECT s.id, s.name, s.address, s.phone, s.is_active,
 			COALESCE(c.stage, 'prospek'), COALESCE(c.contact_name, ''), COALESCE(c.contact_phone, ''), c.next_follow_up::text,
 			s.created_at,
-			(SELECT count(*) FROM users u WHERE u.store_id = s.id),
+			(SELECT count(*) FROM users u WHERE u.store_id = s.id AND u.deleted_at IS NULL),
 			(SELECT count(*) FROM products p WHERE p.store_id = s.id AND NOT p.is_deleted),
 			(SELECT max(u.last_login_at) FROM users u WHERE u.store_id = s.id),
 			(SELECT b.updated_at FROM store_backups b WHERE b.store_id = s.id)
-		FROM stores s LEFT JOIN store_crm c ON c.store_id = s.id ORDER BY s.created_at DESC`)
+		FROM stores s LEFT JOIN store_crm c ON c.store_id = s.id
+		WHERE s.deleted_at IS NULL ORDER BY s.created_at DESC`)
 	if err != nil {
 		return err
 	}
@@ -73,7 +74,7 @@ func (a *App) adminStores(w http.ResponseWriter, r *http.Request, _ Profile) err
 
 func (a *App) adminAccounts(w http.ResponseWriter, r *http.Request, _ Profile) error {
 	rows, err := a.db.Query(r.Context(), `SELECT `+profileColumns+`, u.last_login_at, u.created_at
-		FROM users u ORDER BY u.is_approved, u.created_at DESC`)
+		FROM users u WHERE u.deleted_at IS NULL ORDER BY u.is_approved, u.created_at DESC`)
 	if err != nil {
 		return err
 	}

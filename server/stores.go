@@ -29,7 +29,7 @@ func (a *App) isMember(ctx context.Context, me Profile, storeID string) (bool, e
 		return false, nil
 	}
 	var active bool
-	err := a.db.QueryRow(ctx, `SELECT is_active FROM stores WHERE id = $1`, storeID).Scan(&active)
+	err := a.db.QueryRow(ctx, `SELECT is_active AND deleted_at IS NULL FROM stores WHERE id = $1`, storeID).Scan(&active)
 	return active, err
 }
 
@@ -57,7 +57,7 @@ func (a *App) requireFeature(r *http.Request, me Profile, feature string) (strin
 
 func (a *App) listStores(w http.ResponseWriter, r *http.Request, me Profile) error {
 	rows, err := a.db.Query(r.Context(), `SELECT id, name, address, phone, is_active FROM stores
-		WHERE $1 OR id = $2 ORDER BY created_at`, isSuperAdmin(me), me.StoreID)
+		WHERE deleted_at IS NULL AND ($1 OR id = $2) ORDER BY created_at`, isSuperAdmin(me), me.StoreID)
 	if err != nil {
 		return err
 	}
@@ -105,7 +105,7 @@ func (a *App) updateStore(w http.ResponseWriter, r *http.Request, me Profile) er
 		return err
 	}
 	tag, err := a.db.Exec(r.Context(), `UPDATE stores SET name = COALESCE($2, name), address = COALESCE($3, address),
-		phone = COALESCE($4, phone), is_active = COALESCE($5, is_active) WHERE id = $1`,
+		phone = COALESCE($4, phone), is_active = COALESCE($5, is_active) WHERE id = $1 AND deleted_at IS NULL`,
 		r.PathValue("id"), in.Name, in.Address, in.Phone, in.IsActive)
 	if err != nil {
 		return err
@@ -116,12 +116,18 @@ func (a *App) updateStore(w http.ResponseWriter, r *http.Request, me Profile) er
 	return noContent(w)
 }
 
+// deleteStore adalah soft delete: produk, backup, dan akun toko tetap tersimpan,
+// tetapi isMember menolak semua akses cloud-nya.
 func (a *App) deleteStore(w http.ResponseWriter, r *http.Request, me Profile) error {
 	if !isSuperAdmin(me) {
 		return errForbidden
 	}
-	if _, err := a.db.Exec(r.Context(), `DELETE FROM stores WHERE id = $1`, r.PathValue("id")); err != nil {
+	tag, err := a.db.Exec(r.Context(), `UPDATE stores SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL`, r.PathValue("id"))
+	if err != nil {
 		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errNotFound
 	}
 	return noContent(w)
 }

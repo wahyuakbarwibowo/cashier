@@ -59,7 +59,7 @@ func (a *App) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 		return errTooMany
 	}
 	var userID string
-	err = a.db.QueryRow(r.Context(), `SELECT id FROM users WHERE email = $1 AND is_active`, email).Scan(&userID)
+	err = a.db.QueryRow(r.Context(), `SELECT id FROM users WHERE email = $1 AND is_active AND deleted_at IS NULL`, email).Scan(&userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return noContent(w) // jawaban sama agar email terdaftar tidak bisa ditebak
 	}

@@ -148,6 +148,27 @@ func TestAPI(t *testing.T) {
 		t.Fatalf("daftar tenant: %+v", summaries)
 	}
 
+	// Soft delete: akses berhenti dan email bisa dipakai lagi, tetapi barisnya tetap ada.
+	call(204, root, "DELETE", "/v1/profiles/"+kasir.ID, nil, nil)
+	call(404, root, "DELETE", "/v1/profiles/"+kasir.ID, nil, nil)
+	call(401, "", "POST", "/v1/auth/login", m{"email": "k@example.com", "password": "rahasia456"}, nil)
+	call(204, "", "POST", "/v1/auth/register", m{"email": "k@example.com", "password": "rahasia123"}, nil)
+	storeBProducts := "/v1/stores/" + storeB.ID + "/products"
+	call(204, root, "PUT", "/v1/stores/"+storeB.ID+"/features", []m{{"feature_key": featureSync, "enabled": true}}, nil)
+	call(200, other, "GET", storeBProducts, nil, nil)
+	call(204, root, "DELETE", "/v1/stores/"+storeB.ID, nil, nil)
+	call(404, root, "DELETE", "/v1/stores/"+storeB.ID, nil, nil)
+	call(403, other, "GET", storeBProducts, nil, nil)
+	call(200, root, "GET", "/v1/admin/stores", nil, &summaries)
+	var kept int
+	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM stores WHERE deleted_at IS NOT NULL)
+		+ (SELECT count(*) FROM users WHERE deleted_at IS NOT NULL)`).Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if kept != 2 || len(summaries) != 2 {
+		t.Fatalf("soft delete: %d baris tersimpan, %d toko tampil", kept, len(summaries))
+	}
+
 	// Toko nonaktif kehilangan akses; akun dinonaktifkan kehilangan sesi.
 	call(204, root, "PATCH", "/v1/stores/"+storeA.ID, m{"is_active": false}, nil)
 	call(403, admin, "GET", products, nil, nil)
