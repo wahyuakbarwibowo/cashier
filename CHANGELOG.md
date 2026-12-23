@@ -16,6 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-23
+
+### Added
+- Tiga paket: Warung (gratis, 2 akun), Toko (cloud, 5 akun), dan Juragan (cloud, akun tanpa batas).
+- Portal web pemilik toko: info paket, pendaftaran, kelola kasir, dan permintaan naik paket.
+
+### Changed
+- Paket diatur per toko lewat dashboard web, menggantikan saklar Pro per fitur di aplikasi.
+- Pendaftaran toko pindah dari dashboard admin ke portal.
+
 ## [4.2.0] - 2026-12-23
 
 ### Added
