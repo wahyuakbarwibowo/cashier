@@ -9,5 +9,7 @@ data class Store(
     val name: String,
     val address: String? = null,
     val phone: String? = null,
-    @SerialName("is_active") val isActive: Boolean = true
+    @SerialName("is_active") val isActive: Boolean = true,
+    /** Diatur lewat dashboard web. */
+    val plan: String = "warung"
 )

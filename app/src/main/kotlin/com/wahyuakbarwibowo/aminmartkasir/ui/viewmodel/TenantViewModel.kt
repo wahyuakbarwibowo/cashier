@@ -1,13 +1,11 @@
 package com.wahyuakbarwibowo.aminmartkasir.ui.viewmodel
 
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.ApiClient
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.Store
-import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.StoreFeatureFlag
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -15,8 +13,6 @@ import kotlinx.coroutines.launch
 
 data class TenantUiState(
     val stores: List<Store> = emptyList(),
-    val featureStoreId: String? = null,
-    val featureFlags: List<StoreFeatureFlag>? = null,
     val isLoading: Boolean = true,
     val message: String? = null
 )
@@ -55,24 +51,6 @@ class TenantViewModel : ViewModel() {
         ApiClient.request("DELETE", "/v1/stores/${store.id}")
         reload()
     }
-
-    fun loadFeatures(storeId: String) {
-        _uiState.update { it.copy(featureStoreId = storeId, featureFlags = null) }
-        run("Gagal memuat paket Pro") {
-            val flags = ApiClient.get<List<StoreFeatureFlag>>("/v1/stores/$storeId/features")
-            _uiState.update { if (it.featureStoreId == storeId) it.copy(featureFlags = flags) else it }
-        }
-    }
-
-    fun saveFeatures(flags: List<StoreFeatureFlag>, onSaved: () -> Unit) =
-        run("Gagal menyimpan paket Pro", "Paket Pro disimpan") {
-            val storeId = flags.firstOrNull()?.storeId ?: return@run
-            ApiClient.request(
-                "PUT", "/v1/stores/$storeId/features",
-                ApiClient.json.encodeToString(ListSerializer(StoreFeatureFlag.serializer()), flags)
-            )
-            onSaved()
-        }
 
     fun clearMessage() = _uiState.update { it.copy(message = null) }
 

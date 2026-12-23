@@ -54,4 +54,4 @@ object FeatureAccessManager : FeatureAccess {
 }
 
 class FeatureNotAvailableException(feature: PaidFeature) :
-    IllegalStateException("${feature.label} memerlukan paket Pro yang aktif.")
+    IllegalStateException("${feature.label} memerlukan paket Toko atau Juragan yang aktif.")
