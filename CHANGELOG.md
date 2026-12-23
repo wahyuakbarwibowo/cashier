@@ -16,6 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-23
+
+### Added
+- Dashboard: ganti password akun, pulihkan toko/akun terhapus, versi backup lama, dan pencarian.
+- Server menyimpan 10 versi backup cloud terakhir per toko.
+
+### Changed
+- Sesi login yang masih dipakai diperpanjang otomatis; akun yang aksesnya dicabut langsung diminta masuk ulang.
+
+### Fixed
+- Stok tidak lagi terkirim dua kali saat koneksi putus di tengah sinkronisasi.
+
 ## [4.1.0] - 2026-12-23
 
 ### Added
