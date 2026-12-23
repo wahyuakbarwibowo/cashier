@@ -58,3 +58,8 @@ app/release/
 
 .vercel
 .env*
+
+# Konfigurasi server (repo publik)
+/api.properties
+/server/deploy.env
+/dashboard/vercel.json

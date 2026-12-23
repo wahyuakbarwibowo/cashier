@@ -107,6 +107,7 @@ All screen state lives in ViewModels (no shared state/global store, except `Auth
 - Go `net/http` + pgx + PostgreSQL. SQL migrations in `server/migrations/` are embedded and applied at startup. Add a new numbered file; never edit an applied one.
 - Access control lives in the Go handlers (`accounts.go`, `stores.go`, `data.go`); UI role checks (`AppMenus.kt`) are convenience only.
 - Stores and users are soft-deleted (`deleted_at`); every query on them must filter `deleted_at IS NULL`. Never hard-delete them.
+- The repo is public: never commit server addresses, SSH hosts, or credentials. Local config lives in gitignored `api.properties`, `server/deploy.env`, `dashboard/vercel.json` (each has an `.example`).
 - Test: `TEST_DATABASE_URL=<empty db> go test ./...`. Deploy: `server/deploy.sh` (see `docs/setup-server.md`).
 - Roles: `super_admin`, `admin`, `kasir`. `AuthManager` keeps a cached profile so the POS works offline; only a 401 ends the session.
 - Product sync: metadata is last-write-wins on `sync_updated_at` (server clamps future timestamps). Stock is synced as deltas: `ProductEntity.syncedStock` is the last stock agreed with the cloud, `stock - syncedStock` is pushed to `.../stock`, and pulls keep unpushed local deltas. `PUT` on a product never changes stock.

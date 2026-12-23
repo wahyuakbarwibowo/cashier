@@ -69,7 +69,7 @@ cd cashier
 ---
 
 ### 2. Server
-App memakai `https://api.example.com`; ganti dengan `./gradlew ... -PapiUrl=https://server-lain`. Cara memasang server: [`docs/setup-server.md`](docs/setup-server.md).
+Salin `api.properties.example` menjadi `api.properties`, lalu isi alamat server Anda. Cara memasang server: [`docs/setup-server.md`](docs/setup-server.md).
 
 ### 3. Build & Run via Android Studio
 

@@ -23,6 +23,13 @@ if (hasReleaseSigning) {
     signingPropertiesFile.withInputStream { signingProperties.load(it) }
 }
 
+// Alamat server tidak di-commit; lihat api.properties.example.
+def apiProperties = new Properties()
+def apiPropertiesFile = rootProject.file("api.properties")
+if (apiPropertiesFile.exists()) {
+    apiPropertiesFile.withInputStream { apiProperties.load(it) }
+}
+
 android {
     namespace = 'com.wahyuakbarwibowo.aminmartkasir'
     compileSdk = 35
@@ -34,7 +41,7 @@ android {
         versionCode = 19
         versionName = "4.1.0"
 
-        buildConfigField "String", "API_URL", "\"${project.findProperty('apiUrl') ?: 'https://api.example.com'}\""
+        buildConfigField "String", "API_URL", "\"${apiProperties.getProperty('API_URL', '')}\""
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
