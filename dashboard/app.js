@@ -104,7 +104,10 @@ const views = {
       accounts.map((a) => [
         a.full_name || '–', a.email, a.role, storeName(a.store_id),
         !a.is_active ? 'Nonaktif' : a.is_approved ? 'Aktif' : 'Menunggu',
-        date(a.last_login_at), action(a),
+        date(a.last_login_at),
+        el('span', {}, action(a), ' ', a.role === 'super_admin' ? '' : el('button', {
+          type: 'button', textContent: 'Hapus', onclick: () => deleteAccount(a),
+        })),
       ]))];
   },
 };
@@ -168,6 +171,11 @@ const createStore = run(async (form) => {
 
 function patchAccount(account, changes) {
   api('PATCH', `/profiles/${account.id}`, changes).then(refresh).catch(show);
+}
+
+function deleteAccount(account) {
+  if (!confirm(`Hapus akun ${account.email}? Tidak bisa dibatalkan.`)) return;
+  api('DELETE', `/profiles/${account.id}`).then(refresh).catch(show);
 }
 
 async function openStore(store) {
@@ -248,6 +256,19 @@ $('#toggle-store').onclick = async () => {
   if (current.is_active && !confirm(`Nonaktifkan ${current.name}? Semua akunnya kehilangan akses cloud.`)) return;
   try {
     await api('PATCH', `/stores/${current.id}`, { is_active: !current.is_active });
+    $('#detail').close();
+    await refresh();
+  } catch (error) {
+    show(error);
+  }
+};
+
+$('#delete-store').onclick = async () => {
+  const typed = prompt(`Produk cloud, backup, dan catatan ${current.name} ikut terhapus permanen. Akunnya tetap ada tanpa toko.\n\nKetik nama toko untuk menghapus:`);
+  if (typed === null) return;
+  if (typed.trim() !== current.name.trim()) return show(new Error('Nama toko tidak cocok. Toko tidak dihapus.'));
+  try {
+    await api('DELETE', `/stores/${current.id}`);
     $('#detail').close();
     await refresh();
   } catch (error) {
