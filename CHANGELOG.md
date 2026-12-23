@@ -16,6 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-23
+
+### Added
+- Pendaftaran tenant, serta hapus toko dan akun, dari dashboard web.
+
+### Changed
+- Pelanggan, supplier, pengeluaran, piutang, metode bayar, produk digital, dan kategori digital yang dihapus kini hanya disembunyikan (soft delete), begitu juga toko dan akun di server.
+
+### Fixed
+- Metode bayar yang dihapus di tengah shift tidak lagi dihitung sebagai uang tunai.
+- File Excel dari versi lama tanpa kolom baru tetap bisa diimpor.
+
 ## [4.0.0] - 2026-12-20
 
 ### Added
