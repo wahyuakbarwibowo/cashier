@@ -39,7 +39,7 @@ make bundle-signed    # Signed AAB
 ```
 
 Package name: `com.wahyuakbarwibowo.aminmartkasir`
-DB name: one file per store via `TenantDatabaseFiles.name(storeId)` (Room, version 17)
+DB name: one file per store via `TenantDatabaseFiles.name(storeId)` (Room, version 18)
 
 ## Architecture
 
@@ -58,7 +58,7 @@ DB name: one file per store via `TenantDatabaseFiles.name(storeId)` (Room, versi
 app/src/main/kotlin/.../aminmartkasir/
 ├── data/
 │   ├── local/
-│   │   ├── AppDatabase.kt       # Room DB per store, version 17, explicit Migration objects
+│   │   ├── AppDatabase.kt       # Room DB per store, version 18, explicit Migration objects
 │   │   ├── dao/                 # 19 DAOs
 │   │   └── entity/              # 20 Room entities
 │   ├── remote/                  # API client: ApiClient, AuthManager, AccountManager, FeatureAccessManager
@@ -80,7 +80,7 @@ app/src/main/kotlin/.../aminmartkasir/
 
 ### Database
 
-`AppDatabase` keeps one instance per store (`synchronized` map). Get it via `AppDatabase.getDatabase(context, storeId)`. Current `version = 17`. **Schema changes use real `Migration` objects** (registered via `.addMigrations(...)` in `getDatabase`) for version 9 and above — adding entities/columns requires bumping `version` AND writing a `Migration(n, n+1)` object with the raw SQL. Do not wipe device data; data must survive upgrades. Versions 1-8 predate this policy and have no schema snapshots, so `.fallbackToDestructiveMigrationFrom(1..8)` is scoped to just those legacy starting versions to unblock devices stuck there — never widen that range going forward.
+`AppDatabase` keeps one instance per store (`synchronized` map). Get it via `AppDatabase.getDatabase(context, storeId)`. Current `version = 18`. **Schema changes use real `Migration` objects** (registered via `.addMigrations(...)` in `getDatabase`) for version 9 and above — adding entities/columns requires bumping `version` AND writing a `Migration(n, n+1)` object with the raw SQL. Do not wipe device data; data must survive upgrades. Versions 1-8 predate this policy and have no schema snapshots, so `.fallbackToDestructiveMigrationFrom(1..8)` is scoped to just those legacy starting versions to unblock devices stuck there — never widen that range going forward.
 
 20 entities (19 DAOs) including: `ProductEntity`, `ProductVariantEntity`, `SaleEntity`, `SaleItemEntity`, `PurchaseEntity`, `ReceivableEntity`, `PayableEntity`, `PhoneHistoryEntity`, `DigitalProductEntity`, `DigitalCategoryEntity`, `ExpenseEntity`, `CustomerPointsHistoryEntity`, `StockHistoryEntity`, `ShiftEntity`.
 
@@ -110,7 +110,7 @@ All screen state lives in ViewModels (no shared state/global store, except `Auth
 - The repo is public: never commit server addresses, SSH hosts, or credentials. Local config lives in gitignored `api.properties`, `server/deploy.env`, `dashboard/vercel.json` (each has an `.example`).
 - Test: `TEST_DATABASE_URL=<empty db> go test ./...`. Deploy: `server/deploy.sh` (see `docs/setup-server.md`).
 - Roles: `super_admin`, `admin`, `kasir`. `AuthManager` keeps a cached profile so the POS works offline; only a 401 ends the session.
-- Product sync: metadata is last-write-wins on `sync_updated_at` (server clamps future timestamps). Stock is synced as deltas: `ProductEntity.syncedStock` is the last stock agreed with the cloud, `stock - syncedStock` is pushed to `.../stock`, and pulls keep unpushed local deltas. `PUT` on a product never changes stock.
+- Product sync: metadata is last-write-wins on `sync_updated_at` (server clamps future timestamps). Stock is synced as deltas: `ProductEntity.syncedStock` is the last stock agreed with the cloud, `stock - syncedStock` is pushed to `.../stock` with a persisted `pendingStockOpId` so retries are applied once, and pulls keep unpushed local deltas. `PUT` on a product never changes stock.
 
 ### Navigation
 

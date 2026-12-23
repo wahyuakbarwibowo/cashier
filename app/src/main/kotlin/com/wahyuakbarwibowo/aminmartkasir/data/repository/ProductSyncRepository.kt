@@ -22,8 +22,8 @@ interface ProductCloudDataSource {
     /** Upsert data produk tanpa kolom stock; baris baru mulai dari stok 0 di server. */
     suspend fun upsertProduct(product: CloudProduct)
     suspend fun getProducts(storeId: String): List<CloudProduct>
-    /** Tambahkan [delta] ke stok di server secara atomik; null bila produk tidak ada. */
-    suspend fun addStock(storeId: String, remoteId: String, delta: Int): Int?
+    /** Tambahkan [delta] ke stok server sekali saja per [opId]; null bila produk tidak ada. */
+    suspend fun addStock(storeId: String, remoteId: String, delta: Int, opId: String): Int?
 }
 
 class ApiProductCloudDataSource : ProductCloudDataSource {
@@ -43,9 +43,12 @@ class ApiProductCloudDataSource : ProductCloudDataSource {
         )
     }
 
-    override suspend fun addStock(storeId: String, remoteId: String, delta: Int): Int? = try {
+    override suspend fun addStock(storeId: String, remoteId: String, delta: Int, opId: String): Int? = try {
         val response = ApiClient.request(
-            "POST", "${path(storeId)}/$remoteId/stock", buildJsonObject { put("delta", delta) }.toString()
+            "POST", "${path(storeId)}/$remoteId/stock", buildJsonObject {
+                put("delta", delta)
+                put("op_id", opId)
+            }.toString()
         )
         ApiClient.json.parseToJsonElement(response).jsonObject.getValue("stock").jsonPrimitive.int
     } catch (e: ApiException) {
@@ -116,16 +119,30 @@ class ProductSyncRepository(
     /**
      * Kirim selisih stok sejak sync terakhir. Basis null (data versi lama) memakai stok
      * server saat ini, sehingga stok lokal menimpa sekali lalu sesudahnya berbasis delta.
-     * ponytail: tidak idempoten; bila respons RPC hilang di jaringan lalu sync diulang,
-     * delta terkirim dua kali. Tambah op_id per delta + tabel log di server bila terjadi.
+     * Kiriman yang belum dikonfirmasi diulang dulu dengan ID yang sama; server mengabaikan
+     * ID yang sudah diterapkan, jadi respons yang hilang tidak membuat stok terhitung dua kali.
      */
     private suspend fun pushStock(storeId: String, local: ProductEntity, remoteBefore: CloudProduct?) {
         val base = local.syncedStock ?: remoteBefore?.stock ?: 0
-        val delta = local.stock - base
-        val serverStock = if (delta == 0) base else
-            cloud.addStock(storeId, requireNotNull(local.remoteId), delta) ?: error("Stok ${local.name} ditolak server")
-        if (delta != 0 || local.syncedStock == null) {
-            productDao.markStockPushed(local.id, local.stock, serverStock)
+        val delta = if (local.pendingStockOpId != null) local.pendingStockDelta else local.stock - base
+        if (delta == 0) {
+            if (local.syncedStock == null) productDao.markStockPushed(local.id, local.stock, base)
+            return
+        }
+        val opId = local.pendingStockOpId ?: UUID.randomUUID().toString().also {
+            productDao.beginStockPush(local.id, base, it, delta)
+        }
+        val pushedStock = base + delta
+        val serverStock = cloud.addStock(storeId, requireNotNull(local.remoteId), delta, opId)
+            ?: error("Stok ${local.name} ditolak server")
+        productDao.markStockPushed(local.id, pushedStock, serverStock)
+        // Penjualan setelah kiriman tertunda itu masih harus dikirim.
+        if (local.stock != pushedStock) {
+            val rest = local.copy(
+                stock = local.stock + serverStock - pushedStock, syncedStock = serverStock,
+                pendingStockOpId = null, pendingStockDelta = 0
+            )
+            pushStock(storeId, rest, remoteBefore)
         }
     }
 

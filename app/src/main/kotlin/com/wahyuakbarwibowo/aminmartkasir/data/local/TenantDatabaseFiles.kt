@@ -67,6 +67,9 @@ object TenantDatabaseFiles {
             // Skema < 14 belum punya syncedStock; MIGRATION_13_14 mengisinya 0 bila remoteId NULL.
             val columns = db.rawQuery("SELECT * FROM products LIMIT 0", null).use { it.columnNames.toSet() }
             if ("syncedStock" in columns) db.execSQL("UPDATE products SET syncedStock = 0")
+            if ("pendingStockOpId" in columns) {
+                db.execSQL("UPDATE products SET pendingStockOpId = NULL, pendingStockDelta = 0")
+            }
             if ("remoteId" in columns) db.execSQL("UPDATE products SET remoteId = NULL, isSynced = 0")
         }
     }

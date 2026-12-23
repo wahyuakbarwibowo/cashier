@@ -44,6 +44,7 @@ object AuthManager {
     fun init(context: Context) {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         ApiClient.token = prefs.getString(KEY_TOKEN, null)
+        ApiClient.onSessionRejected = ::endSession
         var cachedProfile = readCachedProfile()
         // Profil tanpa token berasal dari server lama: wajib masuk ulang. ID tokonya
         // diingat agar data kasir di HP bisa disalin ke toko baru.
@@ -65,8 +66,8 @@ object AuthManager {
                 cacheProfile(profile)
                 _state.value = UiState.Authenticated(profile)
             } catch (e: ApiException) {
-                if (e.status == 401) endSession()
-                else if (readCachedProfile() == null) _state.value = UiState.SignedOut
+                // 401 sudah mengakhiri sesi lewat onSessionRejected.
+                if (readCachedProfile() == null) _state.value = UiState.SignedOut
             } catch (_: Exception) {
                 // Offline atau server down: POS tetap jalan dengan profil tersimpan.
                 if (readCachedProfile() == null) _state.value = UiState.SignedOut

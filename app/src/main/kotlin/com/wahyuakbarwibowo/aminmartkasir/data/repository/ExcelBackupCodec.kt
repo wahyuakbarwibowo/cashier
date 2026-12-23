@@ -25,7 +25,7 @@ object ExcelBackupCodec {
     private const val MAX_XML_BYTES = 64 * 1024 * 1024
 
     // Kolom yang belum ada di file dari versi lama; nilai default entity dipakai.
-    private val OPTIONAL_COLUMNS = setOf("isDeleted", "isCash", "syncedStock")
+    private val OPTIONAL_COLUMNS = setOf("isDeleted", "isCash", "syncedStock", "pendingStockOpId", "pendingStockDelta")
 
     private data class Sheet(val name: String, val columns: List<String>, val single: Boolean)
 

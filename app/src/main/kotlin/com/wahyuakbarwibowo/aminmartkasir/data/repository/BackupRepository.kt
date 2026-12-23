@@ -97,7 +97,7 @@ class BackupRepository(
                     }
                     // Basis sync di backup bisa sudah basi; biarkan sync berikutnya mengambil
                     // stok cloud (produk tersinkron) atau menimpanya sekali (produk tertunda).
-                    database.productDao().insert(sanitized.copy(syncedStock = null))
+                    database.productDao().insert(sanitized.copy(syncedStock = null, pendingStockOpId = null, pendingStockDelta = 0))
                 }
 
                 backupData.productVariants?.forEach { variant ->

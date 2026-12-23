@@ -21,13 +21,17 @@ object ApiClient {
     @Volatile
     var token: String? = null
 
+    /** Dipanggil saat server menolak token yang sedang dipakai (sesi dicabut atau akun dinonaktifkan). */
+    var onSessionRejected: () -> Unit = {}
+
     suspend fun request(method: String, path: String, body: String? = null): String = withContext(Dispatchers.IO) {
         val connection = URL(BuildConfig.API_URL.trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
             connection.connectTimeout = 15_000
             connection.readTimeout = 60_000
-            token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+            val sentToken = token
+            sentToken?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
@@ -36,6 +40,7 @@ object ApiClient {
             val status = connection.responseCode
             val stream = if (status < 400) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status == 401 && sentToken != null && sentToken == token) onSessionRejected()
             if (status >= 400) throw ApiException(status, errorMessage(response))
             response
         } finally {

@@ -133,6 +133,26 @@ class ProductSyncRepositoryTest {
     }
 
     @Test
+    fun `lost stock response is retried without counting twice`() = runTest {
+        val device = MemoryProductDao()
+        device.rows += product(id = 1, syncUpdatedAt = 100).copy(stock = 10)
+        val sync = ProductSyncRepository(device, cloud) { _, _ -> }
+        sync.sync("store-1")
+
+        device.sell(qty = 2, now = 200)
+        cloud.loseNextStockResponse = true
+        assertTrue(runCatching { sync.sync("store-1") }.isFailure)
+        assertEquals(8, cloud.products.single().stock)
+
+        device.sell(qty = 3, now = 300)
+        sync.sync("store-1")
+
+        assertEquals(5, cloud.products.single().stock)
+        assertEquals(5, device.rows.single().stock)
+        assertEquals(5, device.rows.single().syncedStock)
+    }
+
+    @Test
     fun `legacy product without stock basis overwrites cloud stock once`() = runTest {
         val device = MemoryProductDao()
         device.rows += product(id = 1, remoteId = "legacy", syncUpdatedAt = 500).copy(stock = 4, syncedStock = null)
@@ -199,7 +219,12 @@ class ProductSyncRepositoryTest {
     private class MemoryProductDao : ProductDao by org.mockito.kotlin.mock() {
         val rows = mutableListOf<ProductEntity>()
 
-        override suspend fun getPendingSync() = rows.filter { !it.isSynced || it.stock != it.syncedStock }
+        override suspend fun getPendingSync() = rows.filter { !it.isSynced || it.stock != it.syncedStock || it.pendingStockOpId != null }
+
+        override suspend fun beginStockPush(id: Long, base: Int, opId: String, delta: Int) {
+            val index = rows.indexOfFirst { it.id == id }
+            rows[index] = rows[index].copy(syncedStock = base, pendingStockOpId = opId, pendingStockDelta = delta)
+        }
 
         fun sell(qty: Int, now: Long) {
             rows[0] = rows[0].copy(stock = rows[0].stock - qty, syncUpdatedAt = now, isSynced = false)
@@ -217,7 +242,10 @@ class ProductSyncRepositoryTest {
 
         override suspend fun markStockPushed(id: Long, pushedStock: Int, serverStock: Int) {
             val index = rows.indexOfFirst { it.id == id }
-            rows[index] = rows[index].copy(stock = rows[index].stock + serverStock - pushedStock, syncedStock = serverStock)
+            rows[index] = rows[index].copy(
+                stock = rows[index].stock + serverStock - pushedStock, syncedStock = serverStock,
+                pendingStockOpId = null, pendingStockDelta = 0
+            )
         }
 
         override suspend fun getByRemoteId(remoteId: String) = rows.firstOrNull { it.remoteId == remoteId }
@@ -283,10 +311,17 @@ class ProductSyncRepositoryTest {
             products += product.copy(stock = stock)
         }
 
-        override suspend fun addStock(storeId: String, remoteId: String, delta: Int): Int? {
+        private val appliedOps = mutableSetOf<String>()
+        var loseNextStockResponse = false
+
+        override suspend fun addStock(storeId: String, remoteId: String, delta: Int, opId: String): Int? {
             val index = products.indexOfFirst { it.remoteId == remoteId }
             if (index < 0) return null
-            products[index] = products[index].copy(stock = products[index].stock + delta)
+            if (appliedOps.add(opId)) products[index] = products[index].copy(stock = products[index].stock + delta)
+            if (loseNextStockResponse) {
+                loseNextStockResponse = false
+                throw java.io.IOException("respons hilang")
+            }
             return products[index].stock
         }
 
