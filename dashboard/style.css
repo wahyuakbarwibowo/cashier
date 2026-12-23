@@ -24,3 +24,6 @@ dialog { width: min(34rem, 94vw); border: 1px solid var(--line); border-radius: 
 dialog form { border-bottom: 1px solid var(--line); padding-bottom: 1rem; margin-bottom: 1rem }
 textarea { width: 100% }
 #notes { padding-left: 1.2rem; white-space: pre-wrap }
+.search { display: block; width: min(24rem, 100%); margin: .75rem 0 }
+#backups { padding-left: 1.2rem }
+#backups li { margin-bottom: .4rem }

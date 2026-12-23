@@ -4,6 +4,7 @@ const $ = (selector) => document.querySelector(selector);
 let token = sessionStorage.getItem('token');
 let stores = [];
 let accounts = [];
+let deleted = [];
 let current = null; // toko yang sedang dibuka di dialog
 
 async function api(method, path, body) {
@@ -51,6 +52,18 @@ function storeTable(list) {
     ]));
 }
 
+// Saring baris tabel di tempat, tanpa memuat ulang data.
+function searchable(tableNode) {
+  const input = el('input', {
+    type: 'search', className: 'search', placeholder: 'Cari…', ariaLabel: 'Cari',
+    oninput: () => {
+      const query = input.value.toLowerCase();
+      for (const row of tableNode.tBodies[0].rows) row.hidden = !row.textContent.toLowerCase().includes(query);
+    },
+  });
+  return [input, tableNode];
+}
+
 const views = {
   ringkasan() {
     const card = (label, value) => el('div', { className: 'card' }, el('b', { textContent: value }), label);
@@ -71,7 +84,7 @@ const views = {
     const form = el('form', { onsubmit: createStore },
       el('input', { name: 'name', placeholder: 'Nama toko baru', required: true }), ' ',
       el('button', { textContent: 'Tambah toko' }));
-    return [form, storeTable(stores)];
+    return [form, ...searchable(storeTable(stores))];
   },
 
   akun() {
@@ -99,16 +112,27 @@ const views = {
         onclick: () => patchAccount(account, { is_active: !account.is_active }),
       });
     };
-    return [table(
+    return searchable(table(
       ['Nama', 'Email', 'Peran', 'Toko', 'Status', 'Login terakhir', ''],
       accounts.map((a) => [
         a.full_name || '–', a.email, a.role, storeName(a.store_id),
         !a.is_active ? 'Nonaktif' : a.is_approved ? 'Aktif' : 'Menunggu',
         date(a.last_login_at),
-        el('span', {}, action(a), ' ', a.role === 'super_admin' ? '' : el('button', {
-          type: 'button', textContent: 'Hapus', onclick: () => deleteAccount(a),
-        })),
-      ]))];
+        el('span', {}, action(a), ' ', a.role === 'super_admin' ? '' : el('span', {},
+          el('button', { type: 'button', textContent: 'Ganti password', onclick: () => changePassword(a) }), ' ',
+          el('button', { type: 'button', textContent: 'Hapus', onclick: () => deleteAccount(a) }))),
+      ])));
+  },
+
+  terhapus() {
+    if (!deleted.length) return [el('p', { textContent: 'Tidak ada data terhapus.' })];
+    return searchable(table(['Jenis', 'Nama', 'Dihapus', ''], deleted.map((item) => [
+      item.kind === 'stores' ? 'Toko' : 'Akun', item.name, date(item.deleted_at),
+      el('button', {
+        type: 'button', textContent: 'Pulihkan',
+        onclick: () => api('POST', `/admin/${item.kind}/${item.id}/restore`).then(refresh).catch(show),
+      }),
+    ])));
   },
 };
 
@@ -121,7 +145,9 @@ function render() {
 }
 
 async function refresh() {
-  [stores, accounts] = await Promise.all([api('GET', '/admin/stores'), api('GET', '/admin/accounts')]);
+  [stores, accounts, deleted] = await Promise.all([
+    api('GET', '/admin/stores'), api('GET', '/admin/accounts'), api('GET', '/admin/deleted'),
+  ]);
   $('#app').hidden = false;
   $('#login').hidden = $('#register').hidden = true;
   render();
@@ -173,6 +199,15 @@ function patchAccount(account, changes) {
   api('PATCH', `/profiles/${account.id}`, changes).then(refresh).catch(show);
 }
 
+function changePassword(account) {
+  const password = prompt(`Password baru untuk ${account.email} (min 8, huruf dan angka).\nSemua perangkatnya harus masuk ulang.`);
+  if (!password) return;
+  $('#message').textContent = '';
+  api('PUT', `/admin/accounts/${account.id}/password`, { password })
+    .then(() => { $('#message').textContent = `Password ${account.email} sudah diganti.`; })
+    .catch(show);
+}
+
 function deleteAccount(account) {
   if (!confirm(`Hapus akun ${account.email}? Akun langsung kehilangan akses; datanya tetap tersimpan di server.`)) return;
   api('DELETE', `/profiles/${account.id}`).then(refresh).catch(show);
@@ -197,8 +232,26 @@ async function openStore(store) {
   // Server menyimpan batas eksklusif (awal hari berikutnya, WIB), sama seperti app.
   const expiry = flags.find((f) => f.expires_at)?.expires_at;
   if (expiry) plan.expires.value = new Date(Date.parse(expiry) - 1).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-  await loadNotes();
+  await Promise.all([loadNotes(), loadBackups()]);
   $('#detail').showModal();
+}
+
+async function loadBackups() {
+  const versions = await api('GET', `/admin/stores/${current.id}/backups`);
+  $('#backups').replaceChildren(...(versions.length ? versions.map((v) => el('li', {},
+    `${new Date(v.created_at).toLocaleString('id-ID')}: ${v.products} produk, ${v.sales} penjualan `,
+    el('button', { type: 'button', textContent: 'Jadikan aktif', onclick: () => activateBackup(v) }),
+  )) : [el('li', { textContent: 'Belum ada.' })]));
+}
+
+async function activateBackup(version) {
+  if (!confirm('Jadikan versi ini backup aktif? Backup yang aktif sekarang tetap tersimpan di daftar ini.')) return;
+  try {
+    await api('POST', `/admin/stores/${current.id}/backups/${version.id}/restore`);
+    await loadBackups();
+  } catch (error) {
+    show(error);
+  }
 }
 
 async function loadNotes() {
