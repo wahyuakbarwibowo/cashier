@@ -11,7 +11,7 @@ input, select, textarea, button { font: inherit; padding: .45rem .6rem; border: 
 button { cursor: pointer; background: var(--accent); border-color: var(--accent); color: #fff }
 label { display: grid; gap: .2rem; margin-bottom: .6rem }
 label.check { display: flex; gap: .5rem; align-items: center }
-#login, #register { max-width: 20rem; margin: 4rem auto; padding: 0 1rem; display: grid }
+#login { max-width: 20rem; margin: 4rem auto; padding: 0 1rem; display: grid }
 #message:empty, #detail-error:empty { display: none }
 #message, #detail-error { margin: 0; padding: .5rem 1rem; background: #c2186f22 }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem }

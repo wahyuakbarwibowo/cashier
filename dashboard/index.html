@@ -14,19 +14,6 @@
   <label>Email <input name="email" type="email" autocomplete="username" required></label>
   <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
   <button>Masuk</button>
-  <p>Belum punya akun? <a href="#daftar">Daftar</a></p>
-</form>
-
-<form id="register" hidden>
-  <h1>Daftarkan toko Anda</h1>
-  <label>Nama toko <input name="store_name" autocomplete="organization" required></label>
-  <label>No. HP <input name="phone" type="tel" autocomplete="tel" required></label>
-  <label>Nama pemilik <input name="full_name" autocomplete="name" required></label>
-  <label>Email <input name="email" type="email" autocomplete="username" required></label>
-  <label>Password (min 8, huruf dan angka) <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-  <label>Ulangi password <input name="confirm" type="password" autocomplete="new-password" required></label>
-  <button>Daftar</button>
-  <p>Sudah punya akun? <a href="#masuk">Masuk</a></p>
 </form>
 
 <div id="app" hidden>
@@ -63,9 +50,14 @@
   </form>
 
   <form id="plan">
-    <h3>Paket Pro</h3>
-    <label class="check"><input name="cloud_product_sync" type="checkbox"> Sinkronisasi produk</label>
-    <label class="check"><input name="cloud_backup" type="checkbox"> Backup cloud</label>
+    <h3>Paket</h3>
+    <label>Paket
+      <select name="plan">
+        <option value="warung">Warung (gratis, 2 akun)</option>
+        <option value="toko">Toko (cloud, 5 akun)</option>
+        <option value="juragan">Juragan (cloud, akun tanpa batas)</option>
+      </select>
+    </label>
     <label>Berlaku sampai (kosong = tanpa batas) <input name="expires" type="date"></label>
     <button>Simpan paket</button>
     <button type="button" id="toggle-store"></button>

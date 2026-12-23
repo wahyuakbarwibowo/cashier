@@ -29,6 +29,9 @@ function el(tag, props = {}, ...children) {
 
 const date = (value) => (value ? new Date(value).toLocaleDateString('id-ID', { dateStyle: 'medium' }) : '–');
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD waktu lokal
+const planLabel = (s) => s.plan + (s.plan_expires_at ? ` s.d. ${date(Date.parse(s.plan_expires_at) - 1)}` : '');
+// Habis dalam 7 hari atau sudah lewat.
+const isExpiring = (s) => s.plan_expires_at && Date.parse(s.plan_expires_at) < Date.now() + 7 * 86400000;
 const isDue = (store) => store.next_follow_up && store.next_follow_up <= today();
 
 function table(headers, rows) {
@@ -39,9 +42,10 @@ function table(headers, rows) {
 
 function storeTable(list) {
   return table(
-    ['Toko', 'Tahap', 'Follow-up', 'Akun', 'Produk', 'Login terakhir', 'Backup terakhir', ''],
+    ['Toko', 'Paket', 'Tahap', 'Follow-up', 'Akun', 'Produk', 'Login terakhir', 'Backup terakhir', ''],
     list.map((s) => [
       s.name + (s.is_active ? '' : ' (nonaktif)'),
+      el('span', { textContent: planLabel(s), className: isExpiring(s) ? 'due' : '' }),
       s.stage,
       el('span', { textContent: date(s.next_follow_up), className: isDue(s) ? 'due' : '' }),
       String(s.users),
@@ -68,15 +72,19 @@ const views = {
   ringkasan() {
     const card = (label, value) => el('div', { className: 'card' }, el('b', { textContent: value }), label);
     const due = stores.filter(isDue);
+    const expiring = stores.filter(isExpiring);
     return [
       el('div', { className: 'cards' },
         card('Toko', stores.length),
         card('Toko aktif (CRM)', stores.filter((s) => s.stage === 'aktif').length),
         card('Trial', stores.filter((s) => s.stage === 'trial').length),
+        card('Paket berbayar', stores.filter((s) => s.plan !== 'warung').length),
         card('Akun', accounts.length),
         card('Menunggu persetujuan', accounts.filter((a) => !a.is_approved && a.is_active).length)),
       el('h2', { textContent: 'Perlu di-follow-up' }),
       due.length ? storeTable(due) : el('p', { textContent: 'Tidak ada jadwal yang jatuh tempo.' }),
+      el('h2', { textContent: 'Paket segera habis' }),
+      expiring.length ? storeTable(expiring) : el('p', { textContent: 'Tidak ada paket yang habis dalam 7 hari.' }),
     ];
   },
 
@@ -149,7 +157,7 @@ async function refresh() {
     api('GET', '/admin/stores'), api('GET', '/admin/accounts'), api('GET', '/admin/deleted'),
   ]);
   $('#app').hidden = false;
-  $('#login').hidden = $('#register').hidden = true;
+  $('#login').hidden = true;
   render();
 }
 
@@ -168,9 +176,7 @@ function signOut() {
 }
 
 function showGuest() {
-  const registering = location.hash === '#daftar';
-  $('#register').hidden = !registering;
-  $('#login').hidden = registering;
+  $('#login').hidden = false;
 }
 
 // Bungkus handler form/tombol: cegah kirim ganda dan tampilkan error.
@@ -203,7 +209,7 @@ function changePassword(account) {
   const password = prompt(`Password baru untuk ${account.email} (min 8, huruf dan angka).\nSemua perangkatnya harus masuk ulang.`);
   if (!password) return;
   $('#message').textContent = '';
-  api('PUT', `/admin/accounts/${account.id}/password`, { password })
+  api('PUT', `/profiles/${account.id}/password`, { password })
     .then(() => { $('#message').textContent = `Password ${account.email} sudah diganti.`; })
     .catch(show);
 }
@@ -222,16 +228,14 @@ async function openStore(store) {
     crm[field].value = store[field] ?? '';
   }
   $('#toggle-store').textContent = store.is_active ? 'Nonaktifkan toko' : 'Aktifkan toko';
-  $('#plan').reset();
+  const plan = $('#plan').elements;
+  plan.plan.value = store.plan;
+  // Server menyimpan batas eksklusif: awal hari berikutnya, WIB.
+  plan.expires.value = store.plan_expires_at
+    ? new Date(Date.parse(store.plan_expires_at) - 1).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) : '';
   $('#note').reset();
   $('#notes').replaceChildren();
 
-  const flags = await api('GET', `/stores/${store.id}/features`);
-  const plan = $('#plan').elements;
-  for (const flag of flags) plan[flag.feature_key].checked = flag.enabled;
-  // Server menyimpan batas eksklusif (awal hari berikutnya, WIB), sama seperti app.
-  const expiry = flags.find((f) => f.expires_at)?.expires_at;
-  if (expiry) plan.expires.value = new Date(Date.parse(expiry) - 1).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
   await Promise.all([loadNotes(), loadBackups()]);
   $('#detail').showModal();
 }
@@ -273,18 +277,6 @@ $('#login').onsubmit = run(async (form) => {
   await refresh();
 });
 
-$('#register').onsubmit = run(async (form) => {
-  const { store_name, phone, full_name, email, password, confirm } = form.elements;
-  if (password.value !== confirm.value) throw new Error('Password tidak sama.');
-  await api('POST', '/auth/register', {
-    store_name: store_name.value, phone: phone.value,
-    full_name: full_name.value, email: email.value, password: password.value,
-  });
-  form.reset();
-  location.hash = '#masuk';
-  $('#message').textContent = 'Pendaftaran berhasil. Toko Anda menunggu persetujuan; setelah disetujui, masuk lewat aplikasi Aminmart Kasir.';
-});
-
 $('#logout').onclick = async () => {
   await api('POST', '/auth/logout').catch(() => {});
   signOut();
@@ -300,9 +292,8 @@ $('#plan').onsubmit = run(async (form) => {
   const expiresAt = expires.value
     ? new Date(Date.parse(`${expires.value}T00:00:00+07:00`) + 86400000).toISOString()
     : null;
-  await api('PUT', `/stores/${current.id}/features`, ['cloud_product_sync', 'cloud_backup'].map((key) => ({
-    feature_key: key, enabled: form.elements[key].checked, expires_at: expiresAt,
-  })));
+  await api('PUT', `/admin/stores/${current.id}/plan`, { plan: form.elements.plan.value, expires_at: expiresAt });
+  await refresh();
 });
 
 $('#toggle-store').onclick = async () => {
@@ -336,11 +327,7 @@ $('#note').onsubmit = run(async (form) => {
 });
 
 $('#close').onclick = () => $('#detail').close();
-window.onhashchange = () => {
-  if (token) return render();
-  $('#message').textContent = '';
-  showGuest();
-};
+window.onhashchange = () => token && render();
 
 if (token) refresh().catch((error) => { showGuest(); show(error); });
 else showGuest();
