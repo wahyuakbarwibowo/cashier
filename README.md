@@ -40,7 +40,7 @@ Sejak v3.0.0 aplikasi berjalan sebagai **SaaS multi-tenant**: kasir dan admin me
 ## 🛠️ Tech Stack
 *   **Language**: Kotlin 2.3.10
 *   **UI Toolkit**: Jetpack Compose (Compose BOM 2025.01.00), Material3 1.3.1
-*   **Database**: Room 2.8.4 (SQLite, sumber data offline) + PostgreSQL di server (auth, profil, fitur Pro, backup, dan sinkronisasi produk)
+*   **Database**: Room 2.8.4 (SQLite, sumber data offline) + PostgreSQL di server (auth, profil, paket, backup, dan sinkronisasi produk)
 *   **Backend**: Go (`net/http`, pgx) + PostgreSQL, lihat [`docs/setup-server.md`](docs/setup-server.md)
 *   **Architecture**: MVVM
 *   **Async**: Kotlin Coroutines 1.10.1
