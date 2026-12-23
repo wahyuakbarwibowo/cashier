@@ -64,7 +64,7 @@ func (a *App) routes() http.Handler {
 	private("GET /v1/admin/stores/{id}/notes", a.superAdmin(a.listNotes))
 	private("POST /v1/admin/stores/{id}/notes", a.superAdmin(a.addNote))
 
-	private("PUT /v1/admin/accounts/{id}/password", a.superAdmin(a.setPassword))
+	private("PUT /v1/admin/stores/{id}/plan", a.superAdmin(a.setPlan))
 	private("GET /v1/admin/deleted", a.superAdmin(a.listDeleted))
 	private("POST /v1/admin/stores/{id}/restore", a.superAdmin(a.restoreStore))
 	private("POST /v1/admin/accounts/{id}/restore", a.superAdmin(a.restoreAccount))
@@ -75,13 +75,14 @@ func (a *App) routes() http.Handler {
 	private("POST /v1/profiles", a.createProfile)
 	private("PATCH /v1/profiles/{id}", a.updateProfile)
 	private("DELETE /v1/profiles/{id}", a.deleteProfile)
+	private("PUT /v1/profiles/{id}/password", a.setPassword)
 
 	private("GET /v1/stores", a.listStores)
 	private("POST /v1/stores", a.createStore)
 	private("PATCH /v1/stores/{id}", a.updateStore)
 	private("DELETE /v1/stores/{id}", a.deleteStore)
 	private("GET /v1/stores/{id}/features", a.listFeatures)
-	private("PUT /v1/stores/{id}/features", a.saveFeatures)
+	private("POST /v1/stores/{id}/plan-request", a.requestPlan)
 
 	private("GET /v1/stores/{id}/products", a.listProducts)
 	private("GET /v1/stores/{id}/products/{remoteID}", a.getProduct)

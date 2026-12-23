@@ -51,7 +51,7 @@ func (a *App) superAdmin(h userHandler) userHandler {
 }
 
 func (a *App) adminStores(w http.ResponseWriter, r *http.Request, _ Profile) error {
-	rows, err := a.db.Query(r.Context(), `SELECT s.id, s.name, s.address, s.phone, s.is_active,
+	rows, err := a.db.Query(r.Context(), `SELECT s.id, s.name, s.address, s.phone, s.is_active, s.plan, s.plan_expires_at,
 			COALESCE(c.stage, 'prospek'), COALESCE(c.contact_name, ''), COALESCE(c.contact_phone, ''), c.next_follow_up::text,
 			s.created_at,
 			(SELECT count(*) FROM users u WHERE u.store_id = s.id AND u.deleted_at IS NULL),
@@ -64,7 +64,7 @@ func (a *App) adminStores(w http.ResponseWriter, r *http.Request, _ Profile) err
 		return err
 	}
 	stores, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (s StoreSummary, err error) {
-		return s, row.Scan(&s.ID, &s.Name, &s.Address, &s.Phone, &s.IsActive,
+		return s, row.Scan(&s.ID, &s.Name, &s.Address, &s.Phone, &s.IsActive, &s.Plan, &s.PlanExpiresAt,
 			&s.Stage, &s.ContactName, &s.ContactPhone, &s.NextFollowUp,
 			&s.CreatedAt, &s.Users, &s.Products, &s.LastLoginAt, &s.LastBackupAt)
 	})
@@ -129,32 +129,6 @@ func (a *App) addNote(w http.ResponseWriter, r *http.Request, _ Profile) error {
 	}
 	if _, err := a.db.Exec(r.Context(), `INSERT INTO store_notes (store_id, body) VALUES ($1, $2)`,
 		r.PathValue("id"), strings.TrimSpace(in.Body)); err != nil {
-		return err
-	}
-	return noContent(w)
-}
-
-// setPassword untuk pengguna yang lupa password; semua perangkatnya harus masuk ulang.
-func (a *App) setPassword(w http.ResponseWriter, r *http.Request, me Profile) error {
-	var in struct {
-		Password string `json:"password"`
-	}
-	if err := decode(w, r, maxBody, &in); err != nil {
-		return err
-	}
-	target, err := a.findProfile(r)
-	if err != nil {
-		return err
-	}
-	if !canManage(me, target) {
-		return errForbidden
-	}
-	hash, err := hashPassword(in.Password)
-	if err != nil {
-		return err
-	}
-	if _, err := a.db.Exec(r.Context(), `WITH revoked AS (DELETE FROM sessions WHERE user_id = $1)
-		UPDATE users SET password_hash = $2 WHERE id = $1`, target.ID, hash); err != nil {
 		return err
 	}
 	return noContent(w)

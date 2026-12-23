@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -88,8 +89,7 @@ func TestAPI(t *testing.T) {
 	products := "/v1/stores/" + storeA.ID + "/products"
 	product := products + "/11111111-1111-1111-1111-111111111111"
 	call(403, admin, "GET", products, nil, nil)
-	call(204, root, "PUT", "/v1/stores/"+storeA.ID+"/features", []m{
-		{"feature_key": featureSync, "enabled": true}, {"feature_key": featureBackup, "enabled": true}}, nil)
+	call(204, root, "PUT", "/v1/admin/stores/"+storeA.ID+"/plan", m{"plan": "toko"}, nil)
 	call(204, kasirToken, "PUT", product, Product{Name: "Gula", Stock: 99, SyncUpdatedAt: 1}, nil)
 	var stock map[string]int
 	call(200, kasirToken, "POST", product+"/stock", m{"delta": 10}, &stock)
@@ -178,7 +178,7 @@ func TestAPI(t *testing.T) {
 	call(401, "", "POST", "/v1/auth/login", m{"email": "k@example.com", "password": "rahasia456"}, nil)
 	call(204, "", "POST", "/v1/auth/register", m{"email": "k@example.com", "password": "rahasia123"}, nil)
 	storeBProducts := "/v1/stores/" + storeB.ID + "/products"
-	call(204, root, "PUT", "/v1/stores/"+storeB.ID+"/features", []m{{"feature_key": featureSync, "enabled": true}}, nil)
+	call(204, root, "PUT", "/v1/admin/stores/"+storeB.ID+"/plan", m{"plan": "juragan"}, nil)
 	call(200, other, "GET", storeBProducts, nil, nil)
 	call(204, root, "DELETE", "/v1/stores/"+storeB.ID, nil, nil)
 	call(404, root, "DELETE", "/v1/stores/"+storeB.ID, nil, nil)
@@ -205,12 +205,46 @@ func TestAPI(t *testing.T) {
 	call(200, other, "GET", storeBProducts, nil, nil)
 
 	// Super admin mengganti password: sesi lama dicabut, password baru berlaku.
-	password := "/v1/admin/accounts/" + adminA.ID + "/password"
+	password := "/v1/profiles/" + adminA.ID + "/password"
 	call(403, admin, "PUT", password, m{"password": "gantibaru1"}, nil)
 	call(400, root, "PUT", password, m{"password": "lemah"}, nil)
 	call(204, root, "PUT", password, m{"password": "rahasia123"}, nil)
 	call(401, admin, "GET", "/v1/me", nil, nil)
 	admin = login("a@example.com")
+
+	// Paket: kedaluwarsa kembali ke gratis, dan paket gratis maksimal 2 akun aktif.
+	plan := "/v1/admin/stores/" + storeA.ID + "/plan"
+	staff := func(email string) m {
+		return m{"email": email, "password": "rahasia123", "role": "kasir", "store_id": storeA.ID}
+	}
+	call(403, admin, "PUT", plan, m{"plan": "juragan"}, nil)
+	request := "/v1/stores/" + storeA.ID + "/plan-request"
+	call(204, admin, "POST", request, m{"plan": "juragan"}, nil)
+	call(400, admin, "POST", request, m{"plan": "warung"}, nil)
+	call(403, other, "POST", request, m{"plan": "juragan"}, nil)
+	var requested []struct{ Body string }
+	call(200, root, "GET", "/v1/admin/stores/"+storeA.ID+"/notes", nil, &requested)
+	if len(requested) == 0 || !strings.Contains(requested[0].Body, "Juragan") {
+		t.Fatalf("permintaan paket tidak tercatat: %+v", requested)
+	}
+	call(400, root, "PUT", plan, m{"plan": "sultan"}, nil)
+	call(204, root, "PUT", plan, m{"plan": "toko", "expires_at": "2020-01-01T00:00:00Z"}, nil)
+	call(403, admin, "GET", products, nil, nil)
+	var flags []FeatureFlag
+	call(200, admin, "GET", "/v1/stores/"+storeA.ID+"/features", nil, &flags)
+	if len(flags) != 0 {
+		t.Fatalf("paket kedaluwarsa masih punya fitur: %+v", flags)
+	}
+	var second Profile
+	call(201, admin, "POST", "/v1/profiles", staff("s1@example.com"), &second)
+	call(403, admin, "POST", "/v1/profiles", staff("s2@example.com"), nil)
+	call(200, admin, "PATCH", "/v1/profiles/"+second.ID, m{"is_active": false}, nil)
+	call(201, admin, "POST", "/v1/profiles", staff("s2@example.com"), nil)
+	call(403, admin, "PATCH", "/v1/profiles/"+second.ID, m{"is_active": true}, nil)
+	call(204, root, "PUT", plan, m{"plan": "juragan"}, nil)
+	call(200, admin, "PATCH", "/v1/profiles/"+second.ID, m{"is_active": true}, nil)
+	call(200, admin, "GET", products, nil, nil)
+	call(204, admin, "PUT", "/v1/profiles/"+second.ID+"/password", m{"password": "gantibaru1"}, nil)
 
 	// Toko nonaktif kehilangan akses; akun dinonaktifkan kehilangan sesi.
 	call(204, root, "PATCH", "/v1/stores/"+storeA.ID, m{"is_active": false}, nil)

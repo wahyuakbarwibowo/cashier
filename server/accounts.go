@@ -57,6 +57,9 @@ func (a *App) createProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 	if !allowed {
 		return errForbidden
 	}
+	if err := a.requireAccountSlot(r.Context(), in.StoreID); err != nil {
+		return err
+	}
 	p, err := insertUser(r.Context(), a.db, in.FullName, in.Email, in.Password, in.Role, &in.StoreID, true)
 	if err != nil {
 		return err
@@ -108,6 +111,12 @@ func (a *App) updateProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 			return errForbidden
 		}
 	}
+	countsIn := func(p Profile) bool { return p.StoreID != nil && p.IsActive && p.IsApproved }
+	if countsIn(next) && !(countsIn(target) && sameStore(target.StoreID, next.StoreID)) {
+		if err := a.requireAccountSlot(r.Context(), *next.StoreID); err != nil {
+			return err
+		}
+	}
 	if _, err := a.db.Exec(r.Context(), `UPDATE users SET store_id = $2, role = $3, is_active = $4, is_approved = $5 WHERE id = $1`,
 		next.ID, next.StoreID, next.Role, next.IsActive, next.IsApproved); err != nil {
 		return err
@@ -126,6 +135,32 @@ func (a *App) deleteProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 	}
 	if _, err := a.db.Exec(r.Context(), `WITH revoked AS (DELETE FROM sessions WHERE user_id = $1)
 		UPDATE users SET deleted_at = now() WHERE id = $1`, target.ID); err != nil {
+		return err
+	}
+	return noContent(w)
+}
+
+// setPassword untuk pengguna yang lupa password; semua perangkatnya harus masuk ulang.
+func (a *App) setPassword(w http.ResponseWriter, r *http.Request, me Profile) error {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if err := decode(w, r, maxBody, &in); err != nil {
+		return err
+	}
+	target, err := a.findProfile(r)
+	if err != nil {
+		return err
+	}
+	if !canManage(me, target) {
+		return errForbidden
+	}
+	hash, err := hashPassword(in.Password)
+	if err != nil {
+		return err
+	}
+	if _, err := a.db.Exec(r.Context(), `WITH revoked AS (DELETE FROM sessions WHERE user_id = $1)
+		UPDATE users SET password_hash = $2 WHERE id = $1`, target.ID, hash); err != nil {
 		return err
 	}
 	return noContent(w)
