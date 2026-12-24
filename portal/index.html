@@ -31,7 +31,7 @@
 
 <form id="masuk" class="card auth" hidden>
   <h1>Masuk</h1>
-  <label>Email <input name="email" type="email" autocomplete="username" required></label>
+  <label>Nomor HP atau email <input name="email" autocomplete="username" autocapitalize="none" required></label>
   <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
   <button>Masuk</button>
   <p>Belum punya akun? <a href="#daftar">Daftarkan toko</a><br><a href="#lupa">Lupa password</a></p>
@@ -40,9 +40,9 @@
 <form id="daftar" class="card auth" hidden>
   <h1>Daftarkan toko Anda</h1>
   <label>Nama toko <input name="store_name" autocomplete="organization" required></label>
-  <label>No. HP <input name="phone" type="tel" autocomplete="tel" required></label>
+  <label>Nomor HP (untuk masuk) <input name="phone" type="tel" autocomplete="username" placeholder="081234567890" required></label>
   <label>Nama pemilik <input name="full_name" autocomplete="name" required></label>
-  <label>Email <input name="email" type="email" autocomplete="username" required></label>
+  <label>Email (boleh kosong, untuk reset password) <input name="email" type="email" autocomplete="email"></label>
   <label>Password (min 8, huruf dan angka) <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
   <label>Ulangi password <input name="confirm" type="password" autocomplete="new-password" required></label>
   <button>Daftar</button>
@@ -51,6 +51,7 @@
 
 <form id="lupa" class="card auth" hidden>
   <h1>Lupa password</h1>
+  <p>Tidak punya email? Kasir bisa meminta pemilik toko mengganti password. Pemilik toko bisa menghubungi admin AminMart.</p>
   <label>Email <input name="email" type="email" autocomplete="username" required></label>
   <button>Kirim link reset</button>
   <p><a href="#masuk">Kembali ke halaman masuk</a></p>
@@ -70,7 +71,7 @@
     <form id="add-cashier" class="card">
       <h2>Tambah kasir</h2>
       <label>Nama <input name="full_name" autocomplete="off" required></label>
-      <label>Email <input name="email" type="email" autocomplete="off" required></label>
+      <label>Nomor HP atau email <input name="contact" autocomplete="off" autocapitalize="none" required></label>
       <label>Password (min 8, huruf dan angka) <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
       <button>Tambah kasir</button>
     </form>
