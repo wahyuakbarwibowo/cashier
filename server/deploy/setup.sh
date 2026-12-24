@@ -2,7 +2,8 @@
 # Dijalankan sebagai root di server, dari folder berisi binary dan file deploy.
 # Aman diulang: password database dan data tidak ditimpa.
 set -eu
-domain=${1:?Pemakaian: setup.sh <domain-api>}
+# Boleh beberapa domain dipisah koma; yang pertama domain utama.
+domain=${1:?Pemakaian: setup.sh <domain-api>[,<domain-lama>]}
 cd "$(dirname "$0")"
 
 export DEBIAN_FRONTEND=noninteractive
@@ -49,7 +50,7 @@ SQL
     (umask 077; cat >/etc/kasir-api.env <<CONF
 DATABASE_URL=postgres://kasir:$password@127.0.0.1:5432/kasir?sslmode=disable
 ADDR=127.0.0.1:8080
-PUBLIC_URL=https://$domain
+PUBLIC_URL=https://${domain%%,*}
 # Isi untuk mengaktifkan "Lupa Password?", lalu: systemctl restart kasir-api
 SMTP_HOST=
 SMTP_PORT=587
@@ -87,7 +88,7 @@ CONF
 chmod 755 /usr/local/bin/kasir-superadmin
 
 install -m 644 kasir-api.service /etc/systemd/system/kasir-api.service
-sed "s/API_DOMAIN/$domain/" Caddyfile >/etc/caddy/Caddyfile
+sed "s/API_DOMAIN/$(echo "$domain" | sed 's/,/, /g')/" Caddyfile >/etc/caddy/Caddyfile
 systemctl daemon-reload
 systemctl enable -q kasir-api caddy
 systemctl restart kasir-api
