@@ -10,23 +10,106 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="#beranda"><img src="favicon.png" alt="" width="28" height="28"> AminMart Kasir</a>
-  <nav id="guest-nav">
-    <a href="#masuk">Masuk</a>
-    <a class="button" href="#daftar">Daftar gratis</a>
-  </nav>
-  <button id="logout" class="outline" type="button" hidden>Keluar</button>
+  <div class="wrap">
+    <a class="brand" href="#beranda"><img src="favicon.png" alt="" width="32" height="32"> <span>AminMart Kasir</span></a>
+    <nav id="guest-nav">
+      <a href="#masuk">Masuk</a>
+      <a class="button" href="#daftar">Daftar gratis</a>
+    </nav>
+    <button id="logout" class="outline" type="button" hidden>Keluar</button>
+  </div>
 </header>
 <p id="message" role="status"></p>
 
 <main id="beranda" hidden>
   <section class="hero">
-    <h1>Kasir di HP yang tetap jalan tanpa internet</h1>
-    <p>Catat penjualan, stok, hutang, dan produk digital seperti pulsa. Mulai gratis, naik paket saat toko makin ramai.</p>
-    <a class="button" href="#daftar">Daftarkan toko</a>
+    <div class="wrap">
+      <div>
+        <span class="pill">Gratis • Jalan tanpa internet</span>
+        <h1>Kasir toko &amp; PPOB <em>dalam satu HP.</em></h1>
+        <p>Catat penjualan, stok, hutang pelanggan, sampai pulsa dan token listrik. Mulai gratis, naik paket saat toko makin ramai.</p>
+        <div class="cta">
+          <a class="button big" href="#daftar">Daftarkan toko</a>
+          <a class="button big outline" href="https://wahyuakbarwibowo.github.io/cashier/apk/cashier/app-release.apk" download>Download APK</a>
+        </div>
+        <small>Android 8.0 ke atas • Daftar cukup pakai nomor HP</small>
+      </div>
+      <div class="phone" aria-hidden="true">
+        <div class="screen">
+          <div class="sales"><small>Contoh tampilan</small><b>Rp 148.000</b><small>3 barang</small></div>
+          <div class="item"><span>🧴 Sabun cair x2</span><b>24.000</b></div>
+          <div class="item"><span>⚡ Token PLN 50rb</span><b>52.000</b></div>
+          <div class="item"><span>🍚 Beras 5kg</span><b>72.000</b></div>
+          <div class="pay">Bayar &amp; Cetak Struk</div>
+        </div>
+        <span class="chip">🖨️ Struk tercetak</span>
+        <span class="chip low">📦 Stok aman</span>
+      </div>
+    </div>
   </section>
-  <h2>Pilih paket</h2>
-  <div id="plans" class="plans"></div>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Semua yang toko Anda butuhkan</h2>
+      <p class="lead">Tidak perlu buku catatan, kalkulator, dan aplikasi terpisah lagi.</p>
+      <div class="grid">
+        <div class="card feature"><span class="icon" aria-hidden="true">🛒</span><h3>Kasir cepat</h3><p>Scan barcode pakai kamera, harga satuan dan grosir, stok otomatis berkurang saat transaksi.</p></div>
+        <div class="card feature"><span class="icon" aria-hidden="true">📱</span><h3>Pulsa, PLN, dan e-wallet</h3><p>Catat penjualan produk digital dengan kategori yang bisa Anda atur sendiri.</p></div>
+        <div class="card feature"><span class="icon" aria-hidden="true">📒</span><h3>Hutang dan piutang</h3><p>Pelanggan bayar kurang? Piutang tercatat otomatis. Hutang ke supplier juga terpantau.</p></div>
+        <div class="card feature"><span class="icon" aria-hidden="true">📊</span><h3>Laporan laba rugi</h3><p>Grafik penjualan, pengeluaran, dan laba harian sampai tahunan. Bisa diekspor ke Excel.</p></div>
+        <div class="card feature"><span class="icon" aria-hidden="true">🖨️</span><h3>Cetak struk Bluetooth</h3><p>Langsung cetak ke printer thermal 58mm, untuk transaksi toko maupun digital.</p></div>
+        <div class="card feature"><span class="icon" aria-hidden="true">☁️</span><h3>Backup cloud</h3><p>Di paket Toko dan Juragan, cadangan data tersimpan di server dan bisa dipulihkan di HP baru.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Pilih paket</h2>
+      <p class="lead">Mulai dari Warung, ganti kapan saja.</p>
+      <div id="plans" class="plans"></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Mulai dalam 3 langkah</h2>
+      <ol class="steps">
+        <li><h3>Daftarkan toko</h3><p>Isi nama toko, nomor HP, dan password.</p></li>
+        <li><h3>Pasang aplikasi</h3><p>Unduh APK dan masuk setelah toko disetujui.</p></li>
+        <li><h3>Mulai jualan</h3><p>Tambah produk, layani pelanggan, cetak struk.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap faq">
+      <h2>Pertanyaan umum</h2>
+        <details class="card"><summary>Apakah harus selalu online?</summary><p>Tidak. Kasir jalan tanpa internet dan data tersimpan di HP. Internet hanya dipakai untuk masuk pertama kali, sinkron produk, dan backup cloud.</p></details>
+        <details class="card"><summary>Harus punya email?</summary><p>Tidak. Daftar dan masuk cukup dengan nomor HP. Email hanya berguna untuk reset password sendiri.</p></details>
+        <details class="card"><summary>Setelah daftar, kapan bisa dipakai?</summary><p>Setelah toko Anda disetujui admin. Sesudah itu masuk di aplikasi dengan nomor HP dan password yang sama.</p></details>
+        <details class="card"><summary>Bagaimana cara naik paket?</summary><p>Masuk ke portal ini, lalu pilih paket di halaman toko Anda. Kami akan menghubungi nomor HP yang didaftarkan.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="closing">
+        <h2>Siap rapikan pembukuan toko?</h2>
+        <p>Gratis untuk warung dengan dua akun.</p>
+        <a class="button big outline" href="#daftar">Daftarkan toko</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <span>AminMart Kasir</span>
+      <a href="https://wahyuakbarwibowo.github.io/cashier/install.html">Panduan instalasi</a>
+      <a href="https://wahyuakbarwibowo.github.io/cashier/contact.html">Kontak</a>
+      <a href="https://wahyuakbarwibowo.github.io/cashier/delete-account.html">Hapus akun</a>
+    </div>
+  </footer>
 </main>
 
 <form id="masuk" class="card auth" hidden>
@@ -57,7 +140,7 @@
   <p><a href="#masuk">Kembali ke halaman masuk</a></p>
 </form>
 
-<main id="toko" hidden>
+<main id="toko" class="wrap" hidden>
   <div class="title">
     <h1 id="store-name"></h1>
     <span id="store-plan" class="badge accent"></span>

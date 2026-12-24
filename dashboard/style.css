@@ -1,4 +1,4 @@
-/* Token dan komponen bergaya shadcn/ui tanpa React/Tailwind. Bagian ini sama di dashboard/ dan portal/. */
+/* Token dan komponen bergaya shadcn/ui tanpa React/Tailwind. */
 :root {
   color-scheme: light dark;
   --bg: #fafafa; --card: #fff; --fg: #09090b; --muted: #f4f4f5; --muted-fg: #63636b; --line: #e4e4e7;
