@@ -66,7 +66,7 @@ function onSubmit(selector, action) {
 
 function planCard(key, action) {
   const plan = PLANS[key];
-  return el('div', { className: 'plan' },
+  return el('div', { className: 'card plan' },
     el('h3', { textContent: plan.name }), el('p', { textContent: plan.price }),
     el('ul', {}, ...plan.items.map((item) => el('li', { textContent: item }))), action);
 }
@@ -126,15 +126,18 @@ async function loadStore() {
 }
 
 function accountRow(account) {
-  const status = !account.is_approved ? ', menunggu persetujuan' : account.is_active ? '' : ', nonaktif';
-  const row = el('li', {}, el('span', {
-    textContent: `${account.full_name || account.email} (${account.role}${status}) ${account.email}`,
-  }));
+  const badge = (text, tone = '') => el('span', { className: `badge ${tone}`, textContent: text });
+  const status = !account.is_approved ? badge('menunggu persetujuan', 'warn') : account.is_active ? '' : badge('nonaktif', 'danger');
+  const row = el('li', {}, el('div', { className: 'who' },
+    el('span', {}, el('strong', { textContent: account.full_name || account.email }), badge(account.role), status),
+    el('small', { textContent: account.email })));
   if (account.id === me.id) return row;
-  const button = (label, action) => {
-    const node = el('button', { type: 'button', className: 'plain', textContent: label });
+  const actions = el('div', { className: 'actions' });
+  row.append(actions);
+  const button = (label, action, tone = '') => {
+    const node = el('button', { type: 'button', className: `outline ${tone}`, textContent: label });
     node.onclick = () => act(node, action);
-    row.append(node);
+    actions.append(node);
   };
   button(account.is_active ? 'Nonaktifkan' : 'Aktifkan', async () => {
     await api('PATCH', `/profiles/${account.id}`, { is_active: !account.is_active });
@@ -150,7 +153,7 @@ function accountRow(account) {
     if (!confirm(`Hapus akun ${account.email}?`)) return;
     await api('DELETE', `/profiles/${account.id}`);
     await loadStore();
-  });
+  }, 'danger');
   return row;
 }
 

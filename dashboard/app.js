@@ -34,63 +34,79 @@ const planLabel = (s) => s.plan + (s.plan_expires_at ? ` s.d. ${date(Date.parse(
 const isExpiring = (s) => s.plan_expires_at && Date.parse(s.plan_expires_at) < Date.now() + 7 * 86400000;
 const isDue = (store) => store.next_follow_up && store.next_follow_up <= today();
 
+const badge = (text, tone = '') => el('span', { className: `badge ${tone}`, textContent: text });
+const STAGE_TONE = { aktif: 'ok', trial: 'warn', berhenti: 'danger' };
+const empty = (text) => el('p', { className: 'empty', textContent: text });
+
 function table(headers, rows) {
-  return el('table', {},
+  if (!rows.length) return empty('Belum ada data.');
+  return el('div', { className: 'table' }, el('table', {},
     el('thead', {}, el('tr', {}, ...headers.map((h) => el('th', { textContent: h })))),
-    el('tbody', {}, ...rows.map((cells) => el('tr', {}, ...cells.map((c) => el('td', {}, c))))));
+    el('tbody', {}, ...rows.map((cells) => el('tr', {}, ...cells.map((c) => el('td', {}, c)))))));
 }
 
 function storeTable(list) {
   return table(
     ['Toko', 'Paket', 'Tahap', 'Follow-up', 'Akun', 'Produk', 'Login terakhir', 'Backup terakhir', ''],
     list.map((s) => [
-      s.name + (s.is_active ? '' : ' (nonaktif)'),
-      el('span', { textContent: planLabel(s), className: isExpiring(s) ? 'due' : '' }),
-      s.stage,
+      el('span', {}, el('strong', { textContent: s.name }), ' ', s.is_active ? '' : badge('nonaktif', 'danger')),
+      badge(planLabel(s), isExpiring(s) ? 'danger' : s.plan === 'warung' ? '' : 'accent'),
+      badge(s.stage, STAGE_TONE[s.stage]),
       el('span', { textContent: date(s.next_follow_up), className: isDue(s) ? 'due' : '' }),
       String(s.users),
       String(s.products),
       date(s.last_login_at),
       date(s.last_backup_at),
-      el('button', { type: 'button', textContent: 'Kelola', onclick: () => openStore(s).catch(show) }),
+      el('button', { type: 'button', className: 'outline', textContent: 'Kelola', onclick: () => openStore(s).catch(show) }),
     ]));
 }
 
 // Saring baris tabel di tempat, tanpa memuat ulang data.
 function searchable(tableNode) {
+  const body = tableNode.querySelector('tbody');
+  if (!body) return [tableNode];
   const input = el('input', {
     type: 'search', className: 'search', placeholder: 'Cari…', ariaLabel: 'Cari',
     oninput: () => {
       const query = input.value.toLowerCase();
-      for (const row of tableNode.tBodies[0].rows) row.hidden = !row.textContent.toLowerCase().includes(query);
+      for (const row of body.rows) row.hidden = !row.textContent.toLowerCase().includes(query);
     },
   });
   return [input, tableNode];
 }
 
+const TITLES = {
+  ringkasan: ['Ringkasan', 'Kondisi semua toko hari ini.'],
+  toko: ['Toko & CRM', 'Kelola paket, kontak, dan jadwal follow-up.'],
+  akun: ['Akun', 'Setujui pendaftar dan atur akses.'],
+  terhapus: ['Terhapus', 'Toko dan akun yang dihapus masih bisa dipulihkan.'],
+};
+
 const views = {
   ringkasan() {
-    const card = (label, value) => el('div', { className: 'card' }, el('b', { textContent: value }), label);
+    const card = (label, value, hash, attention) => el('a', {
+      className: `card stat ${attention && value ? 'attention' : ''}`, href: hash,
+    }, label, el('b', { textContent: value }));
+    const panel = (title, list, none) => el('section', { className: 'panel' },
+      el('h2', { textContent: title }), list.length ? storeTable(list) : empty(none));
     const due = stores.filter(isDue);
     const expiring = stores.filter(isExpiring);
     return [
       el('div', { className: 'cards' },
-        card('Toko', stores.length),
-        card('Toko aktif (CRM)', stores.filter((s) => s.stage === 'aktif').length),
-        card('Trial', stores.filter((s) => s.stage === 'trial').length),
-        card('Paket berbayar', stores.filter((s) => s.plan !== 'warung').length),
-        card('Akun', accounts.length),
-        card('Menunggu persetujuan', accounts.filter((a) => !a.is_approved && a.is_active).length)),
-      el('h2', { textContent: 'Perlu di-follow-up' }),
-      due.length ? storeTable(due) : el('p', { textContent: 'Tidak ada jadwal yang jatuh tempo.' }),
-      el('h2', { textContent: 'Paket segera habis' }),
-      expiring.length ? storeTable(expiring) : el('p', { textContent: 'Tidak ada paket yang habis dalam 7 hari.' }),
+        card('Toko', stores.length, '#toko'),
+        card('Toko aktif (CRM)', stores.filter((s) => s.stage === 'aktif').length, '#toko'),
+        card('Trial', stores.filter((s) => s.stage === 'trial').length, '#toko'),
+        card('Paket berbayar', stores.filter((s) => s.plan !== 'warung').length, '#toko'),
+        card('Akun', accounts.length, '#akun'),
+        card('Menunggu persetujuan', accounts.filter((a) => !a.is_approved && a.is_active).length, '#akun', true)),
+      panel('Perlu di-follow-up', due, 'Tidak ada jadwal yang jatuh tempo.'),
+      panel('Paket segera habis', expiring, 'Tidak ada paket yang habis dalam 7 hari.'),
     ];
   },
 
   toko() {
-    const form = el('form', { onsubmit: createStore },
-      el('input', { name: 'name', placeholder: 'Nama toko baru', required: true }), ' ',
+    const form = el('form', { className: 'inline', onsubmit: createStore },
+      el('input', { name: 'name', placeholder: 'Nama toko baru', ariaLabel: 'Nama toko baru', required: true }),
       el('button', { textContent: 'Tambah toko' }));
     return [form, ...searchable(storeTable(stores))];
   },
@@ -98,7 +114,6 @@ const views = {
   akun() {
     const storeName = (id) => stores.find((s) => s.id === id)?.name ?? '–';
     const action = (account) => {
-      if (account.role === 'super_admin') return '';
       if (!account.is_approved) {
         if (!stores.some((s) => s.id === account.store_id)) {
           // Pendaftar mandiri belum punya toko (atau tokonya dihapus); pilih toko sekaligus menyetujui.
@@ -115,29 +130,30 @@ const views = {
         return el('button', { type: 'button', textContent: 'Setujui', onclick: () => patchAccount(account, { is_approved: true }) });
       }
       return el('button', {
-        type: 'button',
+        type: 'button', className: 'outline',
         textContent: account.is_active ? 'Nonaktifkan' : 'Aktifkan',
         onclick: () => patchAccount(account, { is_active: !account.is_active }),
       });
     };
     return searchable(table(
-      ['Nama', 'Email', 'Peran', 'Toko', 'Status', 'Login terakhir', ''],
+      ['Akun', 'Peran', 'Toko', 'Status', 'Login terakhir', ''],
       accounts.map((a) => [
-        a.full_name || '–', a.email, a.role, storeName(a.store_id),
-        !a.is_active ? 'Nonaktif' : a.is_approved ? 'Aktif' : 'Menunggu',
+        el('div', {}, el('strong', { textContent: a.full_name || '–' }), el('div', { className: 'muted', textContent: a.email })),
+        a.role, storeName(a.store_id),
+        !a.is_active ? badge('Nonaktif', 'danger') : a.is_approved ? badge('Aktif', 'ok') : badge('Menunggu', 'warn'),
         date(a.last_login_at),
-        el('span', {}, action(a), ' ', a.role === 'super_admin' ? '' : el('span', {},
-          el('button', { type: 'button', textContent: 'Ganti password', onclick: () => changePassword(a) }), ' ',
-          el('button', { type: 'button', textContent: 'Hapus', onclick: () => deleteAccount(a) }))),
+        a.role === 'super_admin' ? '' : el('div', { className: 'actions' }, action(a),
+          el('button', { type: 'button', className: 'outline', textContent: 'Ganti password', onclick: () => changePassword(a) }),
+          el('button', { type: 'button', className: 'outline danger', textContent: 'Hapus', onclick: () => deleteAccount(a) })),
       ])));
   },
 
   terhapus() {
-    if (!deleted.length) return [el('p', { textContent: 'Tidak ada data terhapus.' })];
+    if (!deleted.length) return [empty('Tidak ada data terhapus.')];
     return searchable(table(['Jenis', 'Nama', 'Dihapus', ''], deleted.map((item) => [
       item.kind === 'stores' ? 'Toko' : 'Akun', item.name, date(item.deleted_at),
       el('button', {
-        type: 'button', textContent: 'Pulihkan',
+        type: 'button', className: 'outline', textContent: 'Pulihkan',
         onclick: () => api('POST', `/admin/${item.kind}/${item.id}/restore`).then(refresh).catch(show),
       }),
     ])));
@@ -149,7 +165,11 @@ function render() {
   for (const link of document.querySelectorAll('nav a')) {
     link.toggleAttribute('aria-current', link.hash === '#' + name);
   }
-  $('#view').replaceChildren(...views[name]());
+  const [title, description] = TITLES[name];
+  $('#message').textContent = '';
+  $('#view').replaceChildren(
+    el('div', {}, el('h1', { textContent: title }), el('p', { className: 'muted', textContent: description })),
+    ...views[name]());
 }
 
 async function refresh() {
@@ -244,7 +264,7 @@ async function loadBackups() {
   const versions = await api('GET', `/admin/stores/${current.id}/backups`);
   $('#backups').replaceChildren(...(versions.length ? versions.map((v) => el('li', {},
     `${new Date(v.created_at).toLocaleString('id-ID')}: ${v.products} produk, ${v.sales} penjualan `,
-    el('button', { type: 'button', textContent: 'Jadikan aktif', onclick: () => activateBackup(v) }),
+    el('button', { type: 'button', className: 'outline', textContent: 'Jadikan aktif', onclick: () => activateBackup(v) }),
   )) : [el('li', { textContent: 'Belum ada.' })]));
 }
 

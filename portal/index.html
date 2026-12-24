@@ -15,7 +15,7 @@
     <a href="#masuk">Masuk</a>
     <a class="button" href="#daftar">Daftar gratis</a>
   </nav>
-  <button id="logout" class="plain" type="button" hidden>Keluar</button>
+  <button id="logout" class="outline" type="button" hidden>Keluar</button>
 </header>
 <p id="message" role="status"></p>
 
@@ -29,7 +29,7 @@
   <div id="plans" class="plans"></div>
 </main>
 
-<form id="masuk" class="narrow" hidden>
+<form id="masuk" class="card auth" hidden>
   <h1>Masuk</h1>
   <label>Email <input name="email" type="email" autocomplete="username" required></label>
   <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
@@ -37,7 +37,7 @@
   <p>Belum punya akun? <a href="#daftar">Daftarkan toko</a><br><a href="#lupa">Lupa password</a></p>
 </form>
 
-<form id="daftar" class="narrow" hidden>
+<form id="daftar" class="card auth" hidden>
   <h1>Daftarkan toko Anda</h1>
   <label>Nama toko <input name="store_name" autocomplete="organization" required></label>
   <label>No. HP <input name="phone" type="tel" autocomplete="tel" required></label>
@@ -49,7 +49,7 @@
   <p>Sudah punya akun? <a href="#masuk">Masuk</a></p>
 </form>
 
-<form id="lupa" class="narrow" hidden>
+<form id="lupa" class="card auth" hidden>
   <h1>Lupa password</h1>
   <label>Email <input name="email" type="email" autocomplete="username" required></label>
   <button>Kirim link reset</button>
@@ -57,21 +57,27 @@
 </form>
 
 <main id="toko" hidden>
-  <h1 id="store-name"></h1>
-  <p id="store-plan"></p>
+  <div class="title">
+    <h1 id="store-name"></h1>
+    <span id="store-plan" class="badge accent"></span>
+  </div>
   <section id="owner" hidden>
-    <h2>Akun kasir</h2>
-    <p id="usage"></p>
-    <ul id="accounts"></ul>
-    <form id="add-cashier">
-      <h3>Tambah kasir</h3>
+    <div class="card">
+      <h2>Akun kasir</h2>
+      <p id="usage" class="muted"></p>
+      <ul id="accounts"></ul>
+    </div>
+    <form id="add-cashier" class="card">
+      <h2>Tambah kasir</h2>
       <label>Nama <input name="full_name" autocomplete="off" required></label>
       <label>Email <input name="email" type="email" autocomplete="off" required></label>
       <label>Password (min 8, huruf dan angka) <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
       <button>Tambah kasir</button>
     </form>
-    <h2>Ganti paket</h2>
-    <div id="upgrade" class="plans"></div>
+    <div class="wide">
+      <h2>Ganti paket</h2>
+      <div id="upgrade" class="plans"></div>
+    </div>
   </section>
 </main>
 <script src="app.js"></script>
