@@ -53,9 +53,9 @@ class StaffViewModel : ViewModel() {
             AccountManager.deleteUser(user.id)
         }
 
-    fun createStaff(fullName: String, email: String, password: String, storeId: String?, role: UserRole) =
-        run("Gagal menambah pegawai", "Akun $email dibuat") {
-            AccountManager.createStaff(fullName, email, password, storeId ?: me?.storeId ?: error("Toko belum dipilih"), role)
+    fun createStaff(fullName: String, contact: String, password: String, storeId: String?, role: UserRole) =
+        run("Gagal menambah pegawai", "Akun $contact dibuat") {
+            AccountManager.createStaff(fullName, contact, password, storeId ?: me?.storeId ?: error("Toko belum dipilih"), role)
         }
 
     fun clearMessage() = _uiState.update { it.copy(message = null) }
@@ -77,4 +77,4 @@ class StaffViewModel : ViewModel() {
     }
 }
 
-val UserProfile.displayName: String get() = fullName.ifBlank { email }
+val UserProfile.displayName: String get() = fullName.ifBlank { contact }

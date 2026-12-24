@@ -14,6 +14,7 @@ import com.wahyuakbarwibowo.aminmartkasir.data.local.TenantDatabaseFiles
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
+import javax.net.ssl.SSLException
 
 object AuthManager {
 
@@ -32,6 +33,14 @@ object AuthManager {
     /** Sama dengan aturan hashPassword di server. */
     fun isPasswordStrong(password: String): Boolean =
         password.length >= 8 && password.any { it in 'a'..'z' || it in 'A'..'Z' } && password.any { it in '0'..'9' }
+
+    /** Nomor HP (0812…, 62812…, +62 812-…) atau email. Sama dengan normalizePhone di server. */
+    fun isContactValid(contact: String): Boolean =
+        if ('@' in contact) contact.trim().matches(Regex("""[^@\s]+@[^@\s]+\.[^@\s]+"""))
+        else contact.replace(Regex("[ .()+-]"), "").matches(Regex("(0|620?)8[0-9]{8,11}"))
+
+    /** Server menyimpan nomor HP dan email di kolom terpisah. */
+    fun contactField(contact: String): String = if ('@' in contact) "email" else "phone"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -78,9 +87,9 @@ object AuthManager {
     @Serializable
     private data class Session(val token: String, val profile: UserProfile)
 
-    suspend fun signIn(email: String, password: String): Result<Unit> = call {
+    suspend fun signIn(contact: String, password: String): Result<Unit> = call {
         val body = buildJsonObject {
-            put("email", email.trim())
+            put("email", contact.trim()) // server menerima email atau nomor HP di field ini
             put("password", password)
         }
         val session = json.decodeFromString<Session>(ApiClient.request("POST", "/v1/auth/login", body.toString()))
@@ -91,10 +100,10 @@ object AuthManager {
     }
 
     /** Daftar akun baru; akun berstatus pending sampai disetujui. */
-    suspend fun signUp(fullName: String, email: String, password: String): Result<Unit> = call {
+    suspend fun signUp(fullName: String, contact: String, password: String): Result<Unit> = call {
         val body = buildJsonObject {
             put("full_name", fullName.trim())
-            put("email", email.trim())
+            put(contactField(contact), contact.trim())
             put("password", password)
         }
         ApiClient.request("POST", "/v1/auth/register", body.toString())
@@ -107,8 +116,11 @@ object AuthManager {
     private inline fun call(block: () -> Unit): Result<Unit> = try {
         block()
         Result.success(Unit)
+    } catch (e: SSLException) {
+        // Sertifikat bukan milik server: biasanya halaman blokir WiFi kantor/umum, atau jam HP salah.
+        Result.failure(Exception("Jaringan ini memblokir server kasir. Coba data seluler atau WiFi lain, dan pastikan tanggal HP benar."))
     } catch (e: IOException) {
-        Result.failure(Exception("Tidak ada koneksi internet."))
+        Result.failure(Exception("Server tidak bisa dihubungi. Periksa koneksi internet, lalu coba lagi."))
     } catch (e: Exception) {
         Result.failure(e)
     }

@@ -47,10 +47,10 @@ object AccountManager {
     }
 
     /** Buat akun yang langsung disetujui untuk toko [storeId]. */
-    suspend fun createStaff(fullName: String, email: String, password: String, storeId: String, role: UserRole) {
+    suspend fun createStaff(fullName: String, contact: String, password: String, storeId: String, role: UserRole) {
         val body = buildJsonObject {
             put("full_name", fullName.trim())
-            put("email", email.trim())
+            put(AuthManager.contactField(contact), contact.trim())
             put("password", password)
             put("store_id", storeId)
             put("role", ApiClient.json.encodeToJsonElement(UserRole.serializer(), role))
