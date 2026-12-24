@@ -16,6 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.4.0] - 2026-12-24
+
+### Added
+- Masuk dan daftar dengan nomor HP. Email sekarang boleh kosong.
+- Nomor HP akun bisa diganti lewat portal dan dashboard.
+
+### Changed
+- Tampilan baru dashboard dan portal.
+
+### Fixed
+- WiFi yang memblokir server tidak lagi dilaporkan sebagai "Tidak ada koneksi internet".
+
 ## [4.3.0] - 2026-12-23
 
 ### Added
