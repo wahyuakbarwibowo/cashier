@@ -45,6 +45,7 @@ func (a *App) createProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 	var in struct {
 		FullName string `json:"full_name"`
 		Email    string `json:"email"`
+		Phone    string `json:"phone"`
 		Password string `json:"password"`
 		StoreID  string `json:"store_id"`
 		Role     string `json:"role"`
@@ -60,7 +61,7 @@ func (a *App) createProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 	if err := a.requireAccountSlot(r.Context(), in.StoreID); err != nil {
 		return err
 	}
-	p, err := insertUser(r.Context(), a.db, in.FullName, in.Email, in.Password, in.Role, &in.StoreID, true)
+	p, err := insertUser(r.Context(), a.db, in.FullName, in.Email, in.Phone, in.Password, in.Role, &in.StoreID, true)
 	if err != nil {
 		return err
 	}
@@ -80,6 +81,7 @@ func (a *App) updateProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 		Role       *string `json:"role"`
 		IsActive   *bool   `json:"is_active"`
 		IsApproved *bool   `json:"is_approved"`
+		Phone      *string `json:"phone"`
 	}
 	if err := decode(w, r, maxBody, &in); err != nil {
 		return err
@@ -101,6 +103,11 @@ func (a *App) updateProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 	if in.IsApproved != nil {
 		next.IsApproved = *in.IsApproved
 	}
+	if in.Phone != nil {
+		if next.Phone, err = normalizePhone(*in.Phone); err != nil {
+			return err
+		}
+	}
 	if !canManage(me, target) || next.Role == "super_admin" {
 		return errForbidden
 	}
@@ -117,9 +124,9 @@ func (a *App) updateProfile(w http.ResponseWriter, r *http.Request, me Profile) 
 			return err
 		}
 	}
-	if _, err := a.db.Exec(r.Context(), `UPDATE users SET store_id = $2, role = $3, is_active = $4, is_approved = $5 WHERE id = $1`,
-		next.ID, next.StoreID, next.Role, next.IsActive, next.IsApproved); err != nil {
-		return err
+	if _, err := a.db.Exec(r.Context(), `UPDATE users SET store_id = $2, role = $3, is_active = $4, is_approved = $5, phone = $6 WHERE id = $1`,
+		next.ID, next.StoreID, next.Role, next.IsActive, next.IsApproved, next.Phone); err != nil {
+		return duplicateContact(err)
 	}
 	return reply(w, http.StatusOK, next)
 }
