@@ -24,6 +24,9 @@ object ExcelBackupCodec {
     private const val REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     private const val MAX_XML_BYTES = 64 * 1024 * 1024
 
+    // Kolom yang belum ada di file dari versi lama; nilai default entity dipakai.
+    private val OPTIONAL_COLUMNS = setOf("isDeleted", "isCash", "syncedStock", "pendingStockOpId", "pendingStockDelta")
+
     private data class Sheet(val name: String, val columns: List<String>, val single: Boolean)
 
     private val sheets = BackupData::class.java.declaredFields
@@ -125,7 +128,9 @@ object ExcelBackupCodec {
             val rows = document.getElementsByTagNameNS(MAIN_NS, "row").asElements()
             require(rows.isNotEmpty()) { "Header sheet ${sheet.name} tidak ditemukan." }
             val headers = rows.first().cells(shared)
-            require(headers.values.toSet() == sheet.columns.toSet() && headers.size == sheet.columns.size) {
+            val names = headers.values.toSet()
+            require(names.size == headers.size && sheet.columns.containsAll(names) &&
+                OPTIONAL_COLUMNS.containsAll(sheet.columns - names)) {
                 "Kolom sheet ${sheet.name} tidak sesuai template."
             }
             val values = JsonArray()

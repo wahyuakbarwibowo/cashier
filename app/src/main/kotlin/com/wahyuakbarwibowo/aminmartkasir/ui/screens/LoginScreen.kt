@@ -44,7 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wahyuakbarwibowo.aminmartkasir.R
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.AuthManager
-import com.wahyuakbarwibowo.aminmartkasir.data.remote.SupabaseProvider
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.ApiClient
 import kotlinx.coroutines.launch
 
 @Composable
@@ -61,7 +61,7 @@ fun LoginScreen(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
-    val fieldsEnabled = !isLoading && SupabaseProvider.isConfigured
+    val fieldsEnabled = !isLoading && ApiClient.isConfigured
     val emailValid = email.isBlank() || android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     val passwordTooShort = isRegister && password.isNotEmpty() && !AuthManager.isPasswordStrong(password)
     val passwordMismatch = isRegister && confirmPassword.isNotEmpty() && confirmPassword != password
@@ -131,9 +131,9 @@ fun LoginScreen(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            if (!SupabaseProvider.isConfigured) {
+            if (!ApiClient.isConfigured) {
                 Text(
-                    "Supabase belum dikonfigurasi. Isi supabase.properties (lihat supabase.properties.example).",
+                    "Alamat server belum dikonfigurasi.",
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )

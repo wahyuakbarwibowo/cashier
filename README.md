@@ -6,12 +6,12 @@
 
 **Aminmart Cashier** adalah aplikasi Point of Sales (POS) berbasis **Kotlin** & **Jetpack Compose** yang intuitif, cepat, dan modern. Dirancang khusus untuk memenuhi kebutuhan toko retail, minimarket, serta agen pulsa & PPOB dalam satu platform yang terintegrasi.
 
-Sejak v3.0.0 aplikasi berjalan sebagai **SaaS multi-tenant**: kasir dan admin menggunakan satu aplikasi Android, login via **Supabase Auth**, dengan Room untuk penyimpanan lokal dan operasi offline. Setelah login berhasil setidaknya sekali, sesi dan profil tersimpan agar kasir tetap dapat membuka data lokal saat koneksi terputus.
+Sejak v3.0.0 aplikasi berjalan sebagai **SaaS multi-tenant**: kasir dan admin menggunakan satu aplikasi Android, login via **server sendiri (API Go)**, dengan Room untuk penyimpanan lokal dan operasi offline. Setelah login berhasil setidaknya sekali, sesi dan profil tersimpan agar kasir tetap dapat membuka data lokal saat koneksi terputus.
 
 ---
 
 ### ✨ Fitur Utama
-*   **🔐 Login & Multi-Role**: Autentikasi email/password via Supabase dengan role `super_admin` (pemilik), `admin` (pemilik toko), dan `kasir`; sesi tetap aktif antar buka aplikasi.
+*   **🔐 Login & Multi-Role**: Autentikasi email/password lewat API sendiri dengan role `super_admin` (pemilik), `admin` (pemilik toko), dan `kasir`; sesi tetap aktif antar buka aplikasi.
 *   **🛡️ Manajemen Admin di Android**: Kelola toko, akun pegawai, role, persetujuan, status aktif, dan penghapusan akun sesuai hak akses.
 *   **Retail POS**: Manajemen stok barang, barcode scanner (via kamera), transaksi kasir kilat; data produk dapat disinkronkan manual antar perangkat melalui Supabase.
 *   **PPOB & Layanan Digital**: Transaksi Pulsa, PLN, E-Wallet, BPJS, Transfer Bank, dan Game.
@@ -40,8 +40,8 @@ Sejak v3.0.0 aplikasi berjalan sebagai **SaaS multi-tenant**: kasir dan admin me
 ## 🛠️ Tech Stack
 *   **Language**: Kotlin 2.3.10
 *   **UI Toolkit**: Jetpack Compose (Compose BOM 2025.01.00), Material3 1.3.1
-*   **Database**: Room 2.8.4 (SQLite, sumber data offline) + Supabase Postgres (auth, profil, entitlement fitur Pro, backup, dan sinkronisasi produk)
-*   **Auth/Backend**: supabase-kt 3.7.0 (`auth-kt`, `postgrest-kt`, `functions-kt`) + Supabase Edge Functions
+*   **Database**: Room 2.8.4 (SQLite, sumber data offline) + PostgreSQL di server (auth, profil, paket, backup, dan sinkronisasi produk)
+*   **Backend**: Go (`net/http`, pgx) + PostgreSQL, lihat [`docs/setup-server.md`](docs/setup-server.md)
 *   **Architecture**: MVVM
 *   **Async**: Kotlin Coroutines 1.10.1
 *   **Navigation**: Navigation Compose 2.8.5
@@ -68,21 +68,8 @@ cd cashier
 
 ---
 
-### 2. Konfigurasi Supabase (Wajib sejak v3.0.0)
-
-Aplikasi meminta login saat pertama dibuka, jadi backend Supabase perlu disiapkan:
-
-1. Buat project Supabase dan jalankan semua file `supabase/migrations/*.sql` berurutan.
-2. Salin template secret lalu isi URL & anon key:
-   ```bash
-   cp supabase.properties.example supabase.properties
-   ```
-3. Panduan lengkap (termasuk menjadikan akun Anda super admin dan deploy
-   Edge Function): lihat [`docs/setup-supabase.md`](docs/setup-supabase.md)
-
-> File `supabase.properties` tidak ikut di-commit (gitignored).
-
----
+### 2. Server
+Salin `api.properties.example` menjadi `api.properties`, lalu isi alamat server Anda. Cara memasang server: [`docs/setup-server.md`](docs/setup-server.md).
 
 ### 3. Build & Run via Android Studio
 
@@ -269,12 +256,12 @@ Sistem digital menggunakan tabel dinamis:
 
 ---
 
-## ☁️ Supabase & Admin
+## ☁️ Server & Admin
 Sejak v3.0.0 fondasi SaaS sudah aktif:
-*   **Auth**: login aplikasi via Supabase Auth dengan role `super_admin` / `admin` / `kasir`.
+*   **Auth**: login aplikasi lewat API sendiri dengan role `super_admin` / `admin` / `kasir`.
 *   **Admin di Android**: kelola tenant dan pegawai tersedia di menu aplikasi sesuai role.
 *   **Aksi sensitif**: penghapusan akun memakai Edge Function agar service-role key tidak disimpan di aplikasi.
-*   **Setup Supabase**: [`docs/setup-supabase.md`](docs/setup-supabase.md)
+*   **Setup server**: [`docs/setup-server.md`](docs/setup-server.md)
 *   **Sinkronisasi produk**: perubahan produk dijadwalkan otomatis saat koneksi tersedia; ikon cloud tetap tersedia untuk sync manual. Data Room tiap toko dipisahkan memakai `store_id` akun, dan tetap bisa dipakai saat offline. Jalankan migrasi `0004_products.sql` dan `0005_store_feature_flags.sql` terlebih dahulu; detail aktivasi ada di [`docs/setup-supabase.md`](docs/setup-supabase.md).
 *   **Paket Pro**: sinkronisasi produk dan backup cloud dilindungi feature flag per toko; database menolak akses cloud jika entitlement mati atau kedaluwarsa. `super_admin` mengatur flag dan tanggal berlaku dari **Kelola Tenant** di Android; payment gateway belum terhubung.
 *   **Data lain**: transaksi, pelanggan, pembelian, dan entitas selain produk belum disinkronkan per baris; backup cloud seluruh database tetap tersedia melalui layar Backup.
@@ -289,14 +276,14 @@ app-cashier/
 │   │   └── main/
 │   │       ├── kotlin/com/wahyuakbarwibowo/aminmartkasir/
 │   │       │   ├── ui/          # Compose screens, viewmodels, components, navigation
-│   │       │   ├── data/        # Room entities, DAOs & repositories + data/remote (Supabase)
+│   │       │   ├── data/        # Room entities, DAOs & repositories + data/remote (API)
 │   │       │   ├── utils/       # Printer, currency, Excel export helpers
 │   │       │   ├── MainApplication.kt
 │   │       │   └── MainActivity.kt
 │   │       └── res/             # Resources (strings, themes, etc.)
 │   └── build.gradle
-├── supabase/                    # Migrasi SQL, Edge Functions & skrip setup
-├── docs/                        # Dokumentasi (setup Supabase, dsb.)
+├── server/                      # API Go, migrasi SQL & skrip deploy
+├── docs/                        # Dokumentasi (setup server, dsb.)
 ├── build.gradle
 ├── settings.gradle
 └── Makefile

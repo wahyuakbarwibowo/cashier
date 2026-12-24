@@ -6,10 +6,14 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SupplierDao {
-    @Query("SELECT * FROM suppliers ORDER BY name ASC")
+    /** Termasuk yang sudah dihapus. */
+    @Query("SELECT * FROM suppliers")
+    suspend fun getAllSuppliersForBackup(): List<SupplierEntity>
+
+    @Query("SELECT * FROM suppliers WHERE isDeleted = 0 ORDER BY name ASC")
     fun getAllSuppliers(): Flow<List<SupplierEntity>>
 
-    @Query("SELECT * FROM suppliers ORDER BY id DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM suppliers WHERE isDeleted = 0 ORDER BY id DESC LIMIT :limit OFFSET :offset")
     suspend fun getSuppliers(limit: Int, offset: Int): List<SupplierEntity>
 
     @Query("SELECT * FROM suppliers WHERE id = :id")
@@ -21,13 +25,10 @@ interface SupplierDao {
     @Update
     suspend fun update(supplier: SupplierEntity)
 
-    @Delete
-    suspend fun delete(supplier: SupplierEntity)
-
-    /** Tolak bila masih ada hutang belum lunas; histori lunas tetap ada (FK SET NULL). Return 0 = ditolak. */
-    @Query("DELETE FROM suppliers WHERE id = :id AND NOT EXISTS (SELECT 1 FROM payables WHERE supplierId = :id AND status != 'paid')")
+    /** Tolak bila masih ada hutang belum lunas; histori lunas tetap ada. Return 0 = ditolak. */
+    @Query("UPDATE suppliers SET isDeleted = 1 WHERE id = :id AND NOT EXISTS (SELECT 1 FROM payables WHERE supplierId = :id AND status != 'paid')")
     suspend fun deleteIfNoUnpaidPayable(id: Long): Int
 
-    @Query("SELECT COUNT(*) FROM suppliers")
+    @Query("SELECT COUNT(*) FROM suppliers WHERE isDeleted = 0")
     fun getSupplierCount(): Flow<Int>
 }

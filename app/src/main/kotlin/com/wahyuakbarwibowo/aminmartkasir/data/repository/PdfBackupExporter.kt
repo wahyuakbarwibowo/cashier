@@ -67,7 +67,7 @@ object PdfBackupExporter {
                     value == null || value.isJsonNull -> emptyList()
                     value.isJsonArray -> value.asJsonArray.map { it.asJsonObject }
                     else -> listOf(value.asJsonObject)
-                }
+                }.filter { it.get("isDeleted")?.asBoolean != true }
                 y += 8f
                 line("$name (${rows.size})", heading = true)
                 if (rows.isEmpty()) line("Tidak ada data.")

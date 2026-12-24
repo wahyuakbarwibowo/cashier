@@ -250,7 +250,7 @@ class SaleRepository(
                     "Piutang transaksi ini sudah dicicil. Metode bayar tidak bisa diganti dari Hutang."
                 )
             }
-            database.receivableDao().delete(existingReceivable)
+            database.receivableDao().deleteById(existingReceivable.id)
         }
     }.also { runCatching(onStockChanged) }
 

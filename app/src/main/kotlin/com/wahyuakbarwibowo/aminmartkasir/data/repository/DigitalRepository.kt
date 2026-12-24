@@ -21,7 +21,7 @@ class DigitalCategoryRepository(private val digitalCategoryDao: DigitalCategoryD
     }
 
     suspend fun delete(digitalCategory: DigitalCategoryEntity) {
-        digitalCategoryDao.delete(digitalCategory)
+        digitalCategoryDao.deleteById(digitalCategory.id)
     }
 
     suspend fun deleteById(id: Long) {
@@ -49,7 +49,7 @@ class DigitalProductRepository(private val digitalProductDao: DigitalProductDao)
     }
 
     suspend fun delete(digitalProduct: DigitalProductEntity) {
-        digitalProductDao.delete(digitalProduct)
+        digitalProductDao.deleteById(digitalProduct.id)
     }
 
     suspend fun deleteById(id: Long) {

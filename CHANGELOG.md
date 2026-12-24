@@ -16,6 +16,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-23
+
+### Added
+- Tiga paket: Warung (gratis, 2 akun), Toko (cloud, 5 akun), dan Juragan (cloud, akun tanpa batas).
+- Portal web pemilik toko: info paket, pendaftaran, kelola kasir, dan permintaan naik paket.
+
+### Changed
+- Paket diatur per toko lewat dashboard web, menggantikan saklar Pro per fitur di aplikasi.
+- Pendaftaran toko pindah dari dashboard admin ke portal.
+
+## [4.2.0] - 2026-12-23
+
+### Added
+- Dashboard: ganti password akun, pulihkan toko/akun terhapus, versi backup lama, dan pencarian.
+- Server menyimpan 10 versi backup cloud terakhir per toko.
+
+### Changed
+- Sesi login yang masih dipakai diperpanjang otomatis; akun yang aksesnya dicabut langsung diminta masuk ulang.
+
+### Fixed
+- Stok tidak lagi terkirim dua kali saat koneksi putus di tengah sinkronisasi.
+
+## [4.1.0] - 2026-12-23
+
+### Added
+- Pendaftaran tenant, serta hapus toko dan akun, dari dashboard web.
+
+### Changed
+- Pelanggan, supplier, pengeluaran, piutang, metode bayar, produk digital, dan kategori digital yang dihapus kini hanya disembunyikan (soft delete), begitu juga toko dan akun di server.
+
+### Fixed
+- Metode bayar yang dihapus di tengah shift tidak lagi dihitung sebagai uang tunai.
+- File Excel dari versi lama tanpa kolom baru tetap bisa diimpor.
+
+## [4.0.0] - 2026-12-20
+
+### Added
+- Dashboard web super admin: ringkasan tenant, CRM toko, paket Pro, dan persetujuan akun.
+
+### Changed
+- Backend pindah dari Supabase ke server sendiri (API Go + PostgreSQL). Semua akun dan toko dibuat ulang; versi lama tidak bisa online lagi.
+- Setelah update, pengguna masuk ulang; data kasir di HP bisa disalin ke toko baru.
+
 ## [3.8.0] - 2026-11-21
 
 ### Added

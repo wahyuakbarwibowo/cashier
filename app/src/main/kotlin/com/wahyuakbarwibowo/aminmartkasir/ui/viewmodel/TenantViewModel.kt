@@ -1,12 +1,11 @@
 package com.wahyuakbarwibowo.aminmartkasir.ui.viewmodel
 
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.ApiClient
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.wahyuakbarwibowo.aminmartkasir.data.remote.SupabaseProvider
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.Store
-import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.StoreFeatureFlag
-import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -14,72 +13,49 @@ import kotlinx.coroutines.launch
 
 data class TenantUiState(
     val stores: List<Store> = emptyList(),
-    val featureStoreId: String? = null,
-    val featureFlags: List<StoreFeatureFlag>? = null,
     val isLoading: Boolean = true,
     val message: String? = null
 )
 
-// Kelola tenant (toko) langsung ke Supabase; hak akses dijaga RLS (hanya super_admin boleh tulis).
+// Kelola tenant (toko); hanya super_admin yang boleh menulis (dijaga server).
 class TenantViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(TenantUiState())
     val uiState: StateFlow<TenantUiState> = _uiState
-
-    private val table get() = SupabaseProvider.client.postgrest.from("stores")
 
     init {
         load()
     }
 
-    fun load() = run("Gagal memuat toko") {
-        val stores = table.select { order("created_at", Order.ASCENDING) }.decodeList<Store>()
-        _uiState.update { it.copy(stores = stores) }
-    }
+    fun load() = run("Gagal memuat toko") { reload() }
 
     fun save(store: Store) = run("Gagal menyimpan toko", "Toko disimpan") {
+        val body = buildJsonObject {
+            put("name", store.name)
+            put("address", store.address.orEmpty())
+            put("phone", store.phone.orEmpty())
+        }.toString()
         if (store.id == null) {
-            table.insert(store)
+            ApiClient.request("POST", "/v1/stores", body)
         } else {
-            table.update({
-                set("name", store.name)
-                set("address", store.address)
-                set("phone", store.phone)
-            }) { filter { eq("id", store.id) } }
+            ApiClient.request("PATCH", "/v1/stores/${store.id}", body)
         }
         reload()
     }
 
     fun toggleActive(store: Store) = run("Gagal mengubah status") {
-        table.update({ set("is_active", !store.isActive) }) { filter { eq("id", store.id!!) } }
+        ApiClient.request("PATCH", "/v1/stores/${store.id}", buildJsonObject { put("is_active", !store.isActive) }.toString())
         reload()
     }
 
     fun delete(store: Store) = run("Gagal menghapus toko", "Toko \"${store.name}\" dihapus") {
-        table.delete { filter { eq("id", store.id!!) } }
+        ApiClient.request("DELETE", "/v1/stores/${store.id}")
         reload()
     }
-
-    fun loadFeatures(storeId: String) {
-        _uiState.update { it.copy(featureStoreId = storeId, featureFlags = null) }
-        run("Gagal memuat paket Pro") {
-            val flags = SupabaseProvider.client.postgrest.from("store_feature_flags")
-                .select { filter { eq("store_id", storeId) } }
-                .decodeList<StoreFeatureFlag>()
-            _uiState.update { if (it.featureStoreId == storeId) it.copy(featureFlags = flags) else it }
-        }
-    }
-
-    fun saveFeatures(flags: List<StoreFeatureFlag>, onSaved: () -> Unit) =
-        run("Gagal menyimpan paket Pro", "Paket Pro disimpan") {
-            SupabaseProvider.client.postgrest.from("store_feature_flags")
-                .upsert(flags) { onConflict = "store_id,feature_key" }
-            onSaved()
-        }
 
     fun clearMessage() = _uiState.update { it.copy(message = null) }
 
     private suspend fun reload() {
-        val stores = table.select { order("created_at", Order.ASCENDING) }.decodeList<Store>()
+        val stores = ApiClient.get<List<Store>>("/v1/stores")
         _uiState.update { it.copy(stores = stores) }
     }
 

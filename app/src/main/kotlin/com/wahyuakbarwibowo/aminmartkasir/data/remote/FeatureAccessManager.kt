@@ -2,10 +2,8 @@ package com.wahyuakbarwibowo.aminmartkasir.data.remote
 
 import android.content.Context
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.StoreFeatureFlag
-import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
 import java.io.IOException
 
 enum class PaidFeature(val key: String, val label: String) {
@@ -20,7 +18,7 @@ fun interface FeatureAccess {
 object FeatureAccessManager : FeatureAccess {
     private const val PREFS_NAME = "store_feature_flags"
     private lateinit var prefs: android.content.SharedPreferences
-    private val json = Json
+    private val json = ApiClient.json
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -28,11 +26,9 @@ object FeatureAccessManager : FeatureAccess {
 
     override suspend fun requireFeature(storeId: String, feature: PaidFeature) {
         val cached = readCached(storeId)
-        if (SupabaseProvider.isConfigured) {
+        if (ApiClient.isConfigured) {
             try {
-                val grants = SupabaseProvider.client.postgrest.from("store_feature_flags")
-                    .select { filter { eq("store_id", storeId) } }
-                    .decodeList<StoreFeatureFlag>()
+                val grants = ApiClient.get<List<StoreFeatureFlag>>("/v1/stores/$storeId/features")
                 writeCached(storeId, grants)
                 if (grants.any { it.featureKey == feature.key && it.isActive() }) return
                 throw FeatureNotAvailableException(feature)
@@ -58,4 +54,4 @@ object FeatureAccessManager : FeatureAccess {
 }
 
 class FeatureNotAvailableException(feature: PaidFeature) :
-    IllegalStateException("${feature.label} memerlukan paket Pro yang aktif.")
+    IllegalStateException("${feature.label} memerlukan paket Toko atau Juragan yang aktif.")

@@ -35,8 +35,6 @@ firebase-app.json
 **/api_keys.xml
 **/google_maps_api_key.xml
 
-# Supabase / SaaS v2 secrets
-supabase.properties
 admin-web/.env
 admin-web/.env.local
 admin-web/.env*.local
@@ -58,7 +56,11 @@ app/release/
 # Kotlin compiler session cache
 .kotlin/
 
-# Supabase CLI local cache
-supabase/.temp/
 .vercel
 .env*
+
+# Konfigurasi server (repo publik)
+/api.properties
+/server/deploy.env
+/dashboard/vercel.json
+/portal/vercel.json

@@ -1,5 +1,6 @@
 package com.wahyuakbarwibowo.aminmartkasir.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -29,5 +30,9 @@ data class ProductEntity(
      * Stok terakhir yang disepakati dengan cloud; selisih `stock - syncedStock` adalah
      * delta yang belum dikirim. Null = basis tidak diketahui (data dari versi lama/backup).
      */
-    val syncedStock: Int? = 0
+    val syncedStock: Int? = 0,
+    /** Kiriman delta stok yang belum dikonfirmasi server; dikirim ulang dengan ID yang sama. */
+    val pendingStockOpId: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val pendingStockDelta: Int = 0
 )

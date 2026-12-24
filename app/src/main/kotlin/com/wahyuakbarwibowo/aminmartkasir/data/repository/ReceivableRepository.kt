@@ -38,7 +38,7 @@ class ReceivableRepository(private val receivableDao: ReceivableDao) {
     }
 
     suspend fun delete(receivable: ReceivableEntity) {
-        receivableDao.delete(receivable)
+        receivableDao.deleteById(receivable.id)
     }
 
     suspend fun updateStatus(id: Long, status: String) {

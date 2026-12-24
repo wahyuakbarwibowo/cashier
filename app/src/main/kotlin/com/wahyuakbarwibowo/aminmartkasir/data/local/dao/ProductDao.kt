@@ -50,7 +50,7 @@ interface ProductDao {
     suspend fun update(product: ProductEntity)
 
     /** Data produk belum terkirim, atau ada delta stok yang belum terkirim. */
-    @Query("SELECT * FROM products WHERE isSynced = 0 OR stock != syncedStock")
+    @Query("SELECT * FROM products WHERE isSynced = 0 OR stock != syncedStock OR pendingStockOpId IS NOT NULL")
     suspend fun getPendingSync(): List<ProductEntity>
 
     @Query("SELECT * FROM products WHERE remoteId = :remoteId")
@@ -97,11 +97,16 @@ interface ProductDao {
     @Query("""UPDATE products SET stock = :remoteStock + COALESCE(stock - syncedStock, 0),
         syncedStock = :remoteStock
         WHERE id = :id AND (syncedStock IS NOT NULL OR isSynced = 1)
-        AND (syncedStock IS NULL OR syncedStock != :remoteStock)""")
+        AND (syncedStock IS NULL OR syncedStock != :remoteStock)
+        AND pendingStockOpId IS NULL""")
     suspend fun reconcileStock(id: Long, remoteStock: Int)
 
+    /** Catat kiriman delta sebelum dikirim, supaya percobaan ulang memakai ID yang sama. */
+    @Query("UPDATE products SET syncedStock = :base, pendingStockOpId = :opId, pendingStockDelta = :delta WHERE id = :id")
+    suspend fun beginStockPush(id: Long, base: Int, opId: String, delta: Int)
+
     /** Delta dari [pushedStock] sudah dijumlahkan server menjadi [serverStock]. */
-    @Query("UPDATE products SET stock = stock + (:serverStock - :pushedStock), syncedStock = :serverStock WHERE id = :id")
+    @Query("UPDATE products SET stock = stock + (:serverStock - :pushedStock), syncedStock = :serverStock, pendingStockOpId = NULL, pendingStockDelta = 0 WHERE id = :id")
     suspend fun markStockPushed(id: Long, pushedStock: Int, serverStock: Int)
 
     /** Pasang remoteId tanpa menulis ulang baris (stok bisa berubah karena penjualan di sela sync). */

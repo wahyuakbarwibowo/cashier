@@ -1,5 +1,6 @@
 package com.wahyuakbarwibowo.aminmartkasir.data.repository
 
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.ApiClient
 import com.google.gson.GsonBuilder
 import com.google.gson.InstanceCreator
 import com.wahyuakbarwibowo.aminmartkasir.data.local.AppDatabase
@@ -13,12 +14,6 @@ import androidx.room.withTransaction
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.FeatureAccess
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.FeatureAccessManager
 import com.wahyuakbarwibowo.aminmartkasir.data.remote.PaidFeature
-import com.wahyuakbarwibowo.aminmartkasir.data.remote.SupabaseProvider
-import io.github.jan.supabase.postgrest.postgrest
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -32,47 +27,34 @@ class BackupRepository(
         .registerTypeAdapter(PaymentMethodEntity::class.java, InstanceCreator { PaymentMethodEntity(name = "") })
         .create()
 
-    @Serializable
-    private data class CloudBackup(
-        @SerialName("store_id") val storeId: String,
-        val data: JsonElement
-    )
-
     suspend fun saveCloudBackup(storeId: String) = withContext(Dispatchers.IO) {
         featureAccess.requireFeature(storeId, PaidFeature.CLOUD_BACKUP)
-        val backup = CloudBackup(storeId, Json.parseToJsonElement(exportData()))
-        SupabaseProvider.client.postgrest.from("store_backups").upsert(backup) {
-            onConflict = "store_id"
-        }
+        ApiClient.request("PUT", "/v1/stores/$storeId/backup", exportData())
     }
 
     suspend fun restoreCloudBackup(storeId: String) = withContext(Dispatchers.IO) {
         featureAccess.requireFeature(storeId, PaidFeature.CLOUD_BACKUP)
-        val backup = SupabaseProvider.client.postgrest.from("store_backups")
-            .select { filter { eq("store_id", storeId) } }
-            .decodeList<CloudBackup>()
-            .firstOrNull() ?: throw IllegalStateException("Cadangan cloud belum tersedia.")
-        importData(backup.data.toString())
+        importData(ApiClient.request("GET", "/v1/stores/$storeId/backup"))
     }
 
     suspend fun exportData(): String = withContext(Dispatchers.IO) {
         val backupData = BackupData(
             products = database.productDao().getAllProductsForBackup().first(),
             productVariants = database.productVariantDao().getAllVariantsForBackup().first(),
-            customers = database.customerDao().getAllCustomers().first(),
-            paymentMethods = database.paymentMethodDao().getAllPaymentMethods().first(),
+            customers = database.customerDao().getAllCustomersForBackup(),
+            paymentMethods = database.paymentMethodDao().getAllPaymentMethodsForBackup(),
             shopProfile = database.shopProfileDao().getShopProfile().first(),
             sales = database.saleDao().getAllSales().first(),
             saleItems = database.saleItemDao().getAllSaleItemsForBackup().first(),
-            suppliers = database.supplierDao().getAllSuppliers().first(),
+            suppliers = database.supplierDao().getAllSuppliersForBackup(),
             purchases = database.purchaseDao().getAllPurchases().first(),
             purchaseItems = database.purchaseItemDao().getAllPurchaseItemsForBackup().first(),
-            receivables = database.receivableDao().getAllReceivables().first(),
+            receivables = database.receivableDao().getAllReceivablesForBackup(),
             payables = database.payableDao().getAllPayables().first(),
             phoneHistory = database.phoneHistoryDao().getAllPhoneHistory().first(),
-            digitalProducts = database.digitalProductDao().getAllDigitalProducts().first(),
-            digitalCategories = database.digitalCategoryDao().getAllDigitalCategories().first(),
-            expenses = database.expenseDao().getAllExpenses().first(),
+            digitalProducts = database.digitalProductDao().getAllDigitalProductsForBackup(),
+            digitalCategories = database.digitalCategoryDao().getAllDigitalCategoriesForBackup(),
+            expenses = database.expenseDao().getAllExpensesForBackup(),
             customerPointsHistory = database.customerPointsHistoryDao().getAllCustomerPointsHistory().first(),
             stockHistory = database.stockHistoryDao().getAllStockHistory().first(),
             shifts = database.shiftDao().getAllShifts().first()
@@ -115,7 +97,7 @@ class BackupRepository(
                     }
                     // Basis sync di backup bisa sudah basi; biarkan sync berikutnya mengambil
                     // stok cloud (produk tersinkron) atau menimpanya sekali (produk tertunda).
-                    database.productDao().insert(sanitized.copy(syncedStock = null))
+                    database.productDao().insert(sanitized.copy(syncedStock = null, pendingStockOpId = null, pendingStockDelta = 0))
                 }
 
                 backupData.productVariants?.forEach { variant ->

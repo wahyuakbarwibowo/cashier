@@ -23,10 +23,11 @@ if (hasReleaseSigning) {
     signingPropertiesFile.withInputStream { signingProperties.load(it) }
 }
 
-def supabaseProps = new Properties()
-def supabasePropsFile = rootProject.file("supabase.properties")
-if (supabasePropsFile.exists()) {
-    supabasePropsFile.withInputStream { supabaseProps.load(it) }
+// Alamat server tidak di-commit; lihat api.properties.example.
+def apiProperties = new Properties()
+def apiPropertiesFile = rootProject.file("api.properties")
+if (apiPropertiesFile.exists()) {
+    apiPropertiesFile.withInputStream { apiProperties.load(it) }
 }
 
 android {
@@ -37,12 +38,10 @@ android {
         applicationId = "com.wahyuakbarwibowo.aminmartkasir"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "3.8.0"
+        versionCode = 21
+        versionName = "4.3.0"
 
-        // Kredensial Supabase di-inject dari supabase.properties (gitignored).
-        buildConfigField "String", "SUPABASE_URL", "\"${supabaseProps.getProperty('SUPABASE_URL', '')}\""
-        buildConfigField "String", "SUPABASE_ANON_KEY", "\"${supabaseProps.getProperty('SUPABASE_ANON_KEY', '')}\""
+        buildConfigField "String", "API_URL", "\"${apiProperties.getProperty('API_URL', '')}\""
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -138,15 +137,7 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1'
     implementation 'androidx.work:work-runtime-ktx:2.12.0'
 
-    // Supabase (auth + database)
-    implementation platform('io.github.jan-tennert.supabase:bom:3.7.0')
-    implementation('io.github.jan-tennert.supabase:auth-kt') {
-        // Hanya dipakai untuk OAuth/SSO; butuh compileSdk 36. Email/password tidak memerlukannya.
-        exclude group: 'androidx.browser', module: 'browser'
-    }
-    implementation 'io.github.jan-tennert.supabase:functions-kt'
-    implementation 'io.github.jan-tennert.supabase:postgrest-kt'
-    implementation 'io.ktor:ktor-client-android:3.2.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3'
 
     // Barcode scanner
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'

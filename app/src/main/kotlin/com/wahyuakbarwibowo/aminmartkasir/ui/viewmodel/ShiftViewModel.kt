@@ -131,7 +131,7 @@ class ShiftViewModel(
     private suspend fun cashReceivedBetween(from: String, to: String): Double = cashReceived(
         sales = saleRepository.getSalesByDateRange(from, to),
         digital = phoneHistoryRepository.getPhoneHistoryByRange(from, to),
-        methods = paymentMethodRepository.allPaymentMethods.first()
+        methods = paymentMethodRepository.getAllIncludingDeleted()
     )
 
     fun clearMessage() {
