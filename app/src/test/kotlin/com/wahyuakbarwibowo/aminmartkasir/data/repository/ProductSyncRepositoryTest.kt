@@ -165,6 +165,33 @@ class ProductSyncRepositoryTest {
     }
 
     @Test
+    fun `imported product synced to another server is uploaded with its stock`() = runTest {
+        val device = MemoryProductDao()
+        device.rows += product(id = 1, remoteId = "old", syncUpdatedAt = 100, isSynced = true).copy(stock = 6, syncedStock = null)
+        val sync = ProductSyncRepository(device, cloud) { _, _ -> }
+
+        assertEquals(1, sync.sync("store-1"))
+        assertEquals(0, sync.sync("store-1"))
+
+        assertEquals("Local name", cloud.products.single().name)
+        assertEquals(6, cloud.products.single().stock)
+        assertEquals(6, device.rows.single().syncedStock)
+    }
+
+    @Test
+    fun `imported product already in cloud takes cloud stock`() = runTest {
+        val device = MemoryProductDao()
+        device.rows += product(id = 1, remoteId = "same", syncUpdatedAt = 100, isSynced = true).copy(stock = 6, syncedStock = null)
+        cloud.products += cloudProduct(remoteId = "same", syncUpdatedAt = 100).copy(stock = 9)
+
+        ProductSyncRepository(device, cloud) { _, _ -> }.sync("store-1")
+
+        assertTrue(cloud.uploads.isEmpty())
+        assertEquals(9, cloud.products.single().stock)
+        assertEquals(9, device.rows.single().stock)
+    }
+
+    @Test
     fun `cloud timestamp tie leaves local version unchanged`() = runTest {
         val local = product(id = 4, remoteId = "product-3", syncUpdatedAt = 400, isSynced = true)
         whenever(productDao.getPendingSync()).thenReturn(emptyList())

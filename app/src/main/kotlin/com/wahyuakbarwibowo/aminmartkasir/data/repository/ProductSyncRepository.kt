@@ -89,8 +89,11 @@ class ProductSyncRepository(
             }
             val product = local.copy(remoteId = remoteId)
             val existingRemote = cloud.findProduct(storeId, remoteId)
-            // isSynced = true di sini berarti hanya delta stok yang tertunda.
-            if (!product.isSynced) {
+            // Hasil impor yang sudah ada di cloud: data dan stok cloud diambil di tahap tarik.
+            if (product.isSynced && product.syncedStock == null && existingRemote != null) continue
+            // isSynced = true di sini berarti hanya delta stok yang tertunda, kecuali produk itu
+            // tidak ada di cloud (impor backup dari server lain) sehingga harus dikirim utuh.
+            if (!product.isSynced || existingRemote == null) {
                 if (existingRemote != null && existingRemote.syncUpdatedAt > product.syncUpdatedAt) {
                     applyRemote(existingRemote.toLocal(product.id), product.syncUpdatedAt, false)
                 } else {

@@ -49,8 +49,8 @@ interface ProductDao {
     @Update
     suspend fun update(product: ProductEntity)
 
-    /** Data produk belum terkirim, atau ada delta stok yang belum terkirim. */
-    @Query("SELECT * FROM products WHERE isSynced = 0 OR stock != syncedStock OR pendingStockOpId IS NOT NULL")
+    /** Data produk belum terkirim, ada delta stok yang belum terkirim, atau baru diimpor (syncedStock NULL). */
+    @Query("SELECT * FROM products WHERE isSynced = 0 OR syncedStock IS NULL OR stock != syncedStock OR pendingStockOpId IS NOT NULL")
     suspend fun getPendingSync(): List<ProductEntity>
 
     @Query("SELECT * FROM products WHERE remoteId = :remoteId")
