@@ -56,6 +56,13 @@ SMTP_PORT=587
 SMTP_USER=
 SMTP_PASSWORD=
 SMTP_FROM=
+# Isi untuk mengaktifkan PPOB (akun Buyer Digiflazz). Mode uji berlaku sampai DIGIFLAZZ_MODE=production.
+DIGIFLAZZ_USERNAME=
+DIGIFLAZZ_API_KEY=
+DIGIFLAZZ_WEBHOOK_SECRET=
+DIGIFLAZZ_MODE=test
+# Keuntungan Anda per transaksi, dalam rupiah.
+PPOB_MARGIN=0
 CONF
     )
 fi

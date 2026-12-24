@@ -22,6 +22,7 @@ type App struct {
 	mail      *SMTP // nil bila reset password lewat email tidak dikonfigurasi
 	publicURL string
 	limiter   limiter
+	digi      *Digiflazz // nil bila PPOB tidak dikonfigurasi
 }
 
 // apiError adalah kesalahan yang pesannya aman ditampilkan ke pengguna.
@@ -90,6 +91,18 @@ func (a *App) routes() http.Handler {
 	private("POST /v1/stores/{id}/products/{remoteID}/stock", a.addStock)
 	private("GET /v1/stores/{id}/backup", a.getBackup)
 	private("PUT /v1/stores/{id}/backup", a.saveBackup)
+
+	public("POST /webhooks/digiflazz", a.digiflazzWebhook)
+	private("GET /v1/stores/{id}/ppob", a.ppobCatalog)
+	private("POST /v1/stores/{id}/ppob/transactions", a.buyPPOB)
+	private("GET /v1/stores/{id}/ppob/transactions/{txID}", a.getPPOB)
+	private("POST /v1/stores/{id}/ppob/inquiries", a.inquirePPOB)
+	private("POST /v1/stores/{id}/ppob/transactions/{txID}/pay", a.payPPOB)
+	private("GET /v1/admin/ppob", a.superAdmin(a.adminPPOB))
+	private("POST /v1/admin/ppob/transactions/{txID}/resolve", a.superAdmin(a.resolvePPOB))
+	private("PUT /v1/admin/stores/{id}/ppob", a.superAdmin(a.setPPOB))
+	private("GET /v1/admin/stores/{id}/ppob/ledger", a.superAdmin(a.ppobLedger))
+	private("POST /v1/admin/stores/{id}/ppob/topup", a.superAdmin(a.topupPPOB))
 	return mux
 }
 
