@@ -110,7 +110,7 @@ All screen state lives in ViewModels (no shared state/global store, except `Auth
 - The repo is public: never commit server addresses, SSH hosts, or credentials. Local config lives in gitignored `api.properties`, `server/deploy.env`, `dashboard/vercel.json`, `portal/vercel.json` (each has an `.example`).
 - Test: `TEST_DATABASE_URL=<empty db> go test ./...`. Deploy: `server/deploy.sh` (see `docs/setup-server.md`).
 - Plans (`warung`, `toko`, `juragan`) live on `stores.plan`; limits and features are enforced only in `server/plans.go`. An expired plan counts as `warung`.
-- Web: `dashboard/` (super admin) and `portal/` (store owners) are separate static Vercel projects.
+- Web: `dashboard/` (super admin; Svelte 5 + Vite + shadcn-svelte, `npm run build`) and `portal/` (store owners; plain static files, no build) are separate Vercel projects. Both run under a strict CSP: no inline scripts, no `data:` URIs, no external assets.
 - Roles: `super_admin`, `admin`, `kasir`. `AuthManager` keeps a cached profile so the POS works offline; only a 401 ends the session.
 - Product sync: metadata is last-write-wins on `sync_updated_at` (server clamps future timestamps). Stock is synced as deltas: `ProductEntity.syncedStock` is the last stock agreed with the cloud, `stock - syncedStock` is pushed to `.../stock` with a persisted `pendingStockOpId` so retries are applied once, and pulls keep unpushed local deltas. `PUT` on a product never changes stock.
 

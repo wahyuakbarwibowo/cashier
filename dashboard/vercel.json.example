@@ -1,4 +1,5 @@
 {
+  "framework": "vite",
   "rewrites": [{ "source": "/v1/:path*", "destination": "https://api.example.com/v1/:path*" }],
   "headers": [{
     "source": "/(.*)",
