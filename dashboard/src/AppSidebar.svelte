@@ -1,6 +1,7 @@
 <script>
   import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
   import LogOut from '@lucide/svelte/icons/log-out';
+  import Smartphone from '@lucide/svelte/icons/smartphone';
   import Store from '@lucide/svelte/icons/store';
   import Trash from '@lucide/svelte/icons/trash-2';
   import Users from '@lucide/svelte/icons/users';
@@ -8,7 +9,7 @@
   import { api, data, signOut } from '$lib/data.svelte.js';
 
   let { views, current } = $props();
-  const icons = { ringkasan: LayoutDashboard, toko: Store, akun: Users, terhapus: Trash };
+  const icons = { ringkasan: LayoutDashboard, toko: Store, ppob: Smartphone, akun: Users, terhapus: Trash };
   const pending = $derived(data.accounts.filter((a) => !a.is_approved && a.is_active).length);
   const sidebar = Sidebar.useSidebar();
 

@@ -27,6 +27,8 @@ type StoreSummary struct {
 	Products     int        `json:"products"`
 	LastLoginAt  *time.Time `json:"last_login_at"`
 	LastBackupAt *time.Time `json:"last_backup_at"`
+	PPOBEnabled  bool       `json:"ppob_enabled"`
+	PPOBBalance  int64      `json:"ppob_balance"`
 }
 
 type Account struct {
@@ -57,7 +59,7 @@ func (a *App) adminStores(w http.ResponseWriter, r *http.Request, _ Profile) err
 			(SELECT count(*) FROM users u WHERE u.store_id = s.id AND u.deleted_at IS NULL),
 			(SELECT count(*) FROM products p WHERE p.store_id = s.id AND NOT p.is_deleted),
 			(SELECT max(u.last_login_at) FROM users u WHERE u.store_id = s.id),
-			(SELECT b.updated_at FROM store_backups b WHERE b.store_id = s.id)
+			(SELECT b.updated_at FROM store_backups b WHERE b.store_id = s.id), s.ppob_enabled, s.ppob_balance
 		FROM stores s LEFT JOIN store_crm c ON c.store_id = s.id
 		WHERE s.deleted_at IS NULL ORDER BY s.created_at DESC`)
 	if err != nil {
@@ -66,7 +68,7 @@ func (a *App) adminStores(w http.ResponseWriter, r *http.Request, _ Profile) err
 	stores, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (s StoreSummary, err error) {
 		return s, row.Scan(&s.ID, &s.Name, &s.Address, &s.Phone, &s.IsActive, &s.Plan, &s.PlanExpiresAt,
 			&s.Stage, &s.ContactName, &s.ContactPhone, &s.NextFollowUp,
-			&s.CreatedAt, &s.Users, &s.Products, &s.LastLoginAt, &s.LastBackupAt)
+			&s.CreatedAt, &s.Users, &s.Products, &s.LastLoginAt, &s.LastBackupAt, &s.PPOBEnabled, &s.PPOBBalance)
 	})
 	if err != nil {
 		return err

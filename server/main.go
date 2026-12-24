@@ -27,7 +27,7 @@ func main() {
 	}
 	defer db.Close()
 
-	app := &App{db: db, mail: smtpFromEnv(), publicURL: strings.TrimRight(os.Getenv("PUBLIC_URL"), "/")}
+	app := &App{db: db, mail: smtpFromEnv(), publicURL: strings.TrimRight(os.Getenv("PUBLIC_URL"), "/"), digi: digiflazzFromEnv()}
 
 	if len(os.Args) == 3 && os.Args[1] == "superadmin" {
 		password, _ := bufio.NewReader(os.Stdin).ReadString('\n')
@@ -36,6 +36,11 @@ func main() {
 		}
 		log.Print("super admin dibuat")
 		return
+	}
+
+	if app.digi != nil {
+		log.Printf("PPOB aktif (mode uji: %t)", app.digi.testing)
+		go app.ppobLoop(ctx)
 	}
 
 	addr := os.Getenv("ADDR")

@@ -70,6 +70,7 @@ export const dialog = $state({ current: null });
 export const ask = (options) => new Promise((resolve) => { dialog.current = { ...options, resolve }; });
 
 export const date = (value) => (value ? new Date(value).toLocaleDateString('id-ID', { dateStyle: 'medium' }) : '–');
+export const rupiah = (value) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value ?? 0);
 export const contactOf = (account) => [account.phone, account.email].filter(Boolean).join(' · ');
 // Server menyimpan batas eksklusif: awal hari berikutnya, WIB.
 export const lastDay = (store) => (store.plan_expires_at ? new Date(Date.parse(store.plan_expires_at) - 1) : null);

@@ -39,7 +39,7 @@ make bundle-signed    # Signed AAB
 ```
 
 Package name: `com.wahyuakbarwibowo.aminmartkasir`
-DB name: one file per store via `TenantDatabaseFiles.name(storeId)` (Room, version 18)
+DB name: one file per store via `TenantDatabaseFiles.name(storeId)` (Room, version 19)
 
 ## Architecture
 
@@ -58,7 +58,7 @@ DB name: one file per store via `TenantDatabaseFiles.name(storeId)` (Room, versi
 app/src/main/kotlin/.../aminmartkasir/
 ├── data/
 │   ├── local/
-│   │   ├── AppDatabase.kt       # Room DB per store, version 18, explicit Migration objects
+│   │   ├── AppDatabase.kt       # Room DB per store, version 19, explicit Migration objects
 │   │   ├── dao/                 # 19 DAOs
 │   │   └── entity/              # 20 Room entities
 │   ├── remote/                  # API client: ApiClient, AuthManager, AccountManager, FeatureAccessManager
@@ -80,7 +80,7 @@ app/src/main/kotlin/.../aminmartkasir/
 
 ### Database
 
-`AppDatabase` keeps one instance per store (`synchronized` map). Get it via `AppDatabase.getDatabase(context, storeId)`. Current `version = 18`. **Schema changes use real `Migration` objects** (registered via `.addMigrations(...)` in `getDatabase`) for version 9 and above — adding entities/columns requires bumping `version` AND writing a `Migration(n, n+1)` object with the raw SQL. Do not wipe device data; data must survive upgrades. Versions 1-8 predate this policy and have no schema snapshots, so `.fallbackToDestructiveMigrationFrom(1..8)` is scoped to just those legacy starting versions to unblock devices stuck there — never widen that range going forward.
+`AppDatabase` keeps one instance per store (`synchronized` map). Get it via `AppDatabase.getDatabase(context, storeId)`. Current `version = 19`. **Schema changes use real `Migration` objects** (registered via `.addMigrations(...)` in `getDatabase`) for version 9 and above — adding entities/columns requires bumping `version` AND writing a `Migration(n, n+1)` object with the raw SQL. Do not wipe device data; data must survive upgrades. Versions 1-8 predate this policy and have no schema snapshots, so `.fallbackToDestructiveMigrationFrom(1..8)` is scoped to just those legacy starting versions to unblock devices stuck there — never widen that range going forward.
 
 20 entities (19 DAOs) including: `ProductEntity`, `ProductVariantEntity`, `SaleEntity`, `SaleItemEntity`, `PurchaseEntity`, `ReceivableEntity`, `PayableEntity`, `PhoneHistoryEntity`, `DigitalProductEntity`, `DigitalCategoryEntity`, `ExpenseEntity`, `CustomerPointsHistoryEntity`, `StockHistoryEntity`, `ShiftEntity`.
 
@@ -93,6 +93,7 @@ All screen state lives in ViewModels (no shared state/global store, except `Auth
 - **Auto-Receivables**: When sale payment < total, `SaleRepository` auto-creates a `ReceivableEntity`. Payment method containing "hutang" allows partial/zero payments. Payments use atomic SQL (`paidAmount = paidAmount + :x`).
 - **Stock writes**: Change stock only through DAO `@Transaction` helpers (`insertWithInitialStock`, `updateWithStockDelta`, `adjustStockWithHistory`, checkout in `SaleRepository`) so every change is a relative delta with a `StockHistoryEntity` row. Never write an absolute stock value read earlier.
 - **Soft delete**: Customers, suppliers, expenses, receivables, payment methods, digital products/categories, and products are only marked `isDeleted = 1`. Every list/total query must filter `isDeleted = 0`; lookups by id do not (history still shows names). Backups use the `...ForBackup()` queries, which include deleted rows.
+- **PPOB online**: `PpobRepository` saves a `pending` `PhoneHistoryEntity` (with `remoteId`) before calling the server. Totals and reports must exclude `status = 'failed'`; never treat a network error as failed.
 - **Product Variants**: `ProductVariantEntity` links to `ProductEntity`. Dual pricing: unit vs package (`package_price` / `package_qty`).
 - **Stock Validation**: `SaleRepository` re-checks stock inside the checkout transaction and throws when insufficient; line totals come from `productLineSubtotal()`.
 - **Backdate**: Sales and digital transactions accept custom dates.
@@ -110,6 +111,7 @@ All screen state lives in ViewModels (no shared state/global store, except `Auth
 - The repo is public: never commit server addresses, SSH hosts, or credentials. Local config lives in gitignored `api.properties`, `server/deploy.env`, `dashboard/vercel.json`, `portal/vercel.json` (each has an `.example`).
 - Test: `TEST_DATABASE_URL=<empty db> go test ./...`. Deploy: `server/deploy.sh` (see `docs/setup-server.md`).
 - Plans (`warung`, `toko`, `juragan`) live on `stores.plan`; limits and features are enforced only in `server/plans.go`. An expired plan counts as `warung`.
+- PPOB (`ppob.go`, `digiflazz.go`): one Digiflazz Buyer account; each store spends its own `stores.ppob_balance`. Change balances only through `moveBalance` (writes `ppob_ledger`). Enabled per store by `stores.ppob_enabled` (feature flag `ppob`, not tied to plans). The app creates the transaction id, which is also Digiflazz's `ref_id`. Refund only on a definite failure (`ppobOutcome`); anything unclear stays `pending` and is rechecked. Credentials live only in the server env file.
 - Web: `dashboard/` (super admin; Svelte 5 + Vite + shadcn-svelte, `npm run build`) and `portal/` (store owners; plain static files, no build) are separate Vercel projects. Both run under a strict CSP: no inline scripts, no `data:` URIs, no external assets.
 - Roles: `super_admin`, `admin`, `kasir`. `AuthManager` keeps a cached profile so the POS works offline; only a 401 ends the session.
 - Product sync: metadata is last-write-wins on `sync_updated_at` (server clamps future timestamps). Stock is synced as deltas: `ProductEntity.syncedStock` is the last stock agreed with the cloud, `stock - syncedStock` is pushed to `.../stock` with a persisted `pendingStockOpId` so retries are applied once, and pulls keep unpushed local deltas. `PUT` on a product never changes stock.

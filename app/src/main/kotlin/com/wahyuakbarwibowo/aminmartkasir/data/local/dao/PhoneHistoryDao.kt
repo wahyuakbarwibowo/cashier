@@ -20,19 +20,19 @@ interface PhoneHistoryDao {
     fun getPhoneHistoryByCategory(category: String): Flow<List<PhoneHistoryEntity>>
 
 
-    @Query("SELECT * FROM phone_history WHERE createdAt >= :startDate AND createdAt <= :endDate ORDER BY id DESC")
+    @Query("SELECT * FROM phone_history WHERE createdAt >= :startDate AND createdAt <= :endDate AND status <> 'failed' ORDER BY id DESC")
     suspend fun getPhoneHistoryByRange(startDate: String, endDate: String): List<PhoneHistoryEntity>
 
-    @Query("SELECT SUM(sellingPrice) FROM phone_history WHERE createdAt >= :startDate AND createdAt <= :endDate")
+    @Query("SELECT SUM(sellingPrice) FROM phone_history WHERE createdAt >= :startDate AND createdAt <= :endDate AND status <> 'failed'")
     suspend fun getTotalDigitalRevenueByDateRange(startDate: String, endDate: String): Double?
 
-    @Query("SELECT SUM(profit) FROM phone_history WHERE createdAt >= :startDate AND createdAt <= :endDate")
+    @Query("SELECT SUM(profit) FROM phone_history WHERE createdAt >= :startDate AND createdAt <= :endDate AND status <> 'failed'")
     suspend fun getTotalDigitalProfitByDateRange(startDate: String, endDate: String): Double?
 
-    @Query("SELECT SUM(sellingPrice) FROM phone_history")
+    @Query("SELECT SUM(sellingPrice) FROM phone_history WHERE status <> 'failed'")
     suspend fun getTotalDigitalRevenueAllTime(): Double?
 
-    @Query("SELECT SUM(profit) FROM phone_history")
+    @Query("SELECT SUM(profit) FROM phone_history WHERE status <> 'failed'")
     suspend fun getTotalDigitalProfitAllTime(): Double?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -53,9 +53,22 @@ interface PhoneHistoryDao {
     /** Transaksi digital dan piutangnya (bila Hutang) disimpan bersama atau tidak sama sekali. */
     @Transaction
     suspend fun insertWithReceivable(phoneHistory: PhoneHistoryEntity, receivable: ReceivableEntity?): Long {
-        val id = insert(phoneHistory)
-        receivable?.let { insertReceivable(it) }
-        return id
+        return insert(phoneHistory.copy(receivableId = receivable?.let { insertReceivable(it) }))
+    }
+
+    @Query("SELECT * FROM phone_history WHERE status = 'pending' AND remoteId IS NOT NULL ORDER BY id")
+    suspend fun getPendingPpob(): List<PhoneHistoryEntity>
+
+    @Query("UPDATE phone_history SET status = :status, notes = :notes WHERE id = :id AND status = 'pending'")
+    suspend fun closePending(id: Long, status: String, notes: String?): Int
+
+    @Query("UPDATE receivables SET isDeleted = 1 WHERE id = (SELECT receivableId FROM phone_history WHERE id = :id)")
+    suspend fun cancelReceivable(id: Long)
+
+    /** Tutup transaksi PPOB online satu kali; yang gagal ikut membatalkan piutangnya. */
+    @Transaction
+    suspend fun settlePpob(id: Long, status: String, notes: String?) {
+        if (closePending(id, status, notes) > 0 && status == "failed") cancelReceivable(id)
     }
 
     @Query("""SELECT * FROM phone_history

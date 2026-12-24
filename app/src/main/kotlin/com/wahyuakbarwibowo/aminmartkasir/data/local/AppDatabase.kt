@@ -33,7 +33,7 @@ import com.wahyuakbarwibowo.aminmartkasir.ui.viewmodel.ViewModelFactory
         StockHistoryEntity::class,
         ShiftEntity::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -168,6 +168,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // PPOB online: transaksi bisa masih diproses atau gagal setelah dicatat di kasir.
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE phone_history ADD COLUMN remoteId TEXT")
+                db.execSQL("ALTER TABLE phone_history ADD COLUMN status TEXT NOT NULL DEFAULT 'success'")
+                db.execSQL("ALTER TABLE phone_history ADD COLUMN receivableId INTEGER")
+            }
+        }
+
         fun getDatabase(context: Context, storeId: String): AppDatabase {
             val name = TenantDatabaseFiles.name(storeId)
             return synchronized(this) {
@@ -180,7 +189,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     name
                     )
-                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
                     // Versi 1-8 mendahului histori Migration object (dulu pakai fallbackToDestructiveMigration
                     // tanpa batas); tidak ada schema snapshot untuk menulis migrasi asli, jadi scope destructive
                     // fallback hanya untuk versi lama ini. Versi 9+ tetap wajib Migration object di atas.

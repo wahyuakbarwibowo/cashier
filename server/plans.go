@@ -106,6 +106,14 @@ func (a *App) listFeatures(w http.ResponseWriter, r *http.Request, me Profile) e
 	for _, feature := range plan.Features {
 		flags = append(flags, FeatureFlag{storeID, feature, true, expiresAt})
 	}
+	// PPOB tidak ikut paket; dinyalakan per toko oleh super admin.
+	var ppob bool
+	if err := a.db.QueryRow(r.Context(), `SELECT ppob_enabled FROM stores WHERE id = $1`, storeID).Scan(&ppob); err != nil {
+		return err
+	}
+	if ppob {
+		flags = append(flags, FeatureFlag{StoreID: storeID, FeatureKey: featurePPOB, Enabled: true})
+	}
 	return reply(w, http.StatusOK, flags)
 }
 

@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-25
+
+### Added
+- PPOB Online: pulsa, paket data, token PLN, e-wallet, game, dan tagihan pascabayar terkirim otomatis lewat server. Muncul di menu Digital untuk toko yang PPOB-nya dinyalakan.
+- Riwayat digital menampilkan status transaksi. Transaksi yang gagal tidak dihitung di laporan dan shift.
+
 ## [4.4.1] - 2026-12-24
 
 ### Fixed

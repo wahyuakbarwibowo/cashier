@@ -142,7 +142,17 @@ fun AppNavigation(
             DigitalTransactionScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToHistory = { navController.navigate(Screen.DigitalReports.route) },
+                onNavigateToPpob = { navController.navigate(Screen.Ppob.route) },
                 onOpenDrawer = onOpenDrawer,
+                viewModelFactory = viewModelFactory,
+                viewModel = viewModel(factory = viewModelFactory)
+            )
+        }
+
+        composable(Screen.Ppob.route) {
+            PpobScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToHistory = { navController.navigate(Screen.DigitalReports.route) },
                 viewModelFactory = viewModelFactory,
                 viewModel = viewModel(factory = viewModelFactory)
             )
