@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(modifier: Modifier = Modifier) {
-    var email by remember { mutableStateOf("") }
+    var contact by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -62,11 +62,11 @@ fun LoginScreen(modifier: Modifier = Modifier) {
     val focusManager = LocalFocusManager.current
 
     val fieldsEnabled = !isLoading && ApiClient.isConfigured
-    val emailValid = email.isBlank() || android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val contactValid = contact.isBlank() || AuthManager.isContactValid(contact)
     val passwordTooShort = isRegister && password.isNotEmpty() && !AuthManager.isPasswordStrong(password)
     val passwordMismatch = isRegister && confirmPassword.isNotEmpty() && confirmPassword != password
     val canSubmit = fieldsEnabled &&
-        email.isNotBlank() && emailValid &&
+        contact.isNotBlank() && contactValid &&
         password.isNotBlank() &&
         (!isRegister || (fullName.isNotBlank() && AuthManager.isPasswordStrong(password) && confirmPassword == password))
 
@@ -78,17 +78,17 @@ fun LoginScreen(modifier: Modifier = Modifier) {
         infoMessage = null
         scope.launch {
             if (isRegister) {
-                val result = AuthManager.signUp(fullName, email, password)
+                val result = AuthManager.signUp(fullName, contact, password)
                 if (result.isSuccess) {
                     isRegister = false
                     password = ""
                     confirmPassword = ""
-                    infoMessage = "Pendaftaran berhasil. Cek email Anda untuk konfirmasi, lalu tunggu persetujuan admin."
+                    infoMessage = "Pendaftaran berhasil. Tunggu persetujuan admin, lalu masuk di sini."
                 } else {
                     errorMessage = result.exceptionOrNull()?.message ?: "Pendaftaran gagal."
                 }
             } else {
-                val result = AuthManager.signIn(email, password)
+                val result = AuthManager.signIn(contact, password)
                 if (result.isFailure) {
                     errorMessage = result.exceptionOrNull()?.message ?: "Gagal masuk. Coba lagi."
                 }
@@ -153,16 +153,16 @@ fun LoginScreen(modifier: Modifier = Modifier) {
                 )
             }
             OutlinedTextField(
-                value = email,
-                onValueChange = { email = it.trim() },
-                label = { Text("Email") },
-                placeholder = { Text("contoh@gmail.com") },
+                value = contact,
+                onValueChange = { contact = it.trimStart() },
+                label = { Text("Nomor HP atau email") },
+                placeholder = { Text("081234567890") },
                 singleLine = true,
                 textStyle = fieldText,
                 enabled = fieldsEnabled,
-                isError = !emailValid,
-                supportingText = if (!emailValid) {
-                    { Text("Format email belum benar") }
+                isError = !contactValid,
+                supportingText = if (!contactValid) {
+                    { Text("Nomor HP atau email belum benar") }
                 } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 keyboardActions = nextAction,
@@ -240,15 +240,15 @@ fun LoginScreen(modifier: Modifier = Modifier) {
                     onClick = {
                         errorMessage = null
                         infoMessage = null
-                        if (email.isBlank() || !emailValid) {
-                            errorMessage = "Isi email Anda dulu di kolom Email, lalu tekan Lupa Password lagi."
+                        if ('@' !in contact || !contactValid) {
+                            errorMessage = "Punya email? Isi di kolom atas, lalu tekan Lupa Password lagi. Tanpa email, minta pemilik toko atau admin mengganti password Anda."
                             return@TextButton
                         }
                         isLoading = true
                         scope.launch {
-                            val result = AuthManager.resetPassword(email)
+                            val result = AuthManager.resetPassword(contact)
                             if (result.isSuccess) {
-                                infoMessage = "Link untuk membuat password baru sudah dikirim ke $email. Cek kotak masuk atau folder spam."
+                                infoMessage = "Link untuk membuat password baru sudah dikirim ke $contact. Cek kotak masuk atau folder spam."
                             } else {
                                 errorMessage = result.exceptionOrNull()?.message ?: "Gagal mengirim email. Coba lagi."
                             }

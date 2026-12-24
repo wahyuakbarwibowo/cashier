@@ -138,8 +138,8 @@ fun StaffScreen(
             stores = if (viewModel.isSuperAdmin) uiState.stores else emptyList(),
             allowAdminRole = viewModel.isSuperAdmin,
             onDismiss = { showAdd = false },
-            onConfirm = { name, email, password, storeId, role ->
-                viewModel.createStaff(name, email, password, storeId, role)
+            onConfirm = { name, contact, password, storeId, role ->
+                viewModel.createStaff(name, contact, password, storeId, role)
                 showAdd = false
             }
         )
@@ -186,7 +186,7 @@ private fun PendingCard(user: UserProfile, storeName: String?, onApprove: () -> 
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(user.displayName, fontWeight = FontWeight.Bold)
-            Text(user.email, style = MaterialTheme.typography.bodySmall)
+            Text(user.contact, style = MaterialTheme.typography.bodySmall)
             storeName?.let { Text("Mendaftar ke: $it", style = MaterialTheme.typography.bodySmall) }
             Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -213,7 +213,7 @@ private fun StaffCard(
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(user.displayName, fontWeight = FontWeight.Bold)
-                Text(user.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(user.contact, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     listOfNotNull(user.role.label, storeName, if (user.isActive) null else "Nonaktif").joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
@@ -322,7 +322,7 @@ private fun AddStaffDialog(
     onConfirm: (String, String, String, String?, UserRole) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
+    var contact by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var storeId by remember { mutableStateOf<String?>(null) }
     var role by remember { mutableStateOf(UserRole.KASIR) }
@@ -334,7 +334,7 @@ private fun AddStaffDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nama Lengkap") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true,
+                OutlinedTextField(contact, { contact = it }, label = { Text("Nomor HP atau email") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(password, { password = it }, label = { Text("Password") },
@@ -350,14 +350,14 @@ private fun AddStaffDialog(
                     }
                 }
                 if (needStore) StorePicker(stores, storeId) { storeId = it }
-                Text("Pegawai langsung bisa login dengan email & password ini.",
+                Text("Pegawai langsung bisa login dengan nomor HP/email & password ini.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(name, email, password, storeId, role) },
-                enabled = name.isNotBlank() && email.contains("@") && AuthManager.isPasswordStrong(password) && (!needStore || storeId != null)
+                onClick = { onConfirm(name, contact, password, storeId, role) },
+                enabled = name.isNotBlank() && AuthManager.isContactValid(contact) && AuthManager.isPasswordStrong(password) && (!needStore || storeId != null)
             ) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }

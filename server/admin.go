@@ -143,7 +143,7 @@ type DeletedItem struct {
 
 func (a *App) listDeleted(w http.ResponseWriter, r *http.Request, _ Profile) error {
 	rows, err := a.db.Query(r.Context(), `SELECT 'stores', id, name, deleted_at FROM stores WHERE deleted_at IS NOT NULL
-		UNION ALL SELECT 'accounts', id, email, deleted_at FROM users WHERE deleted_at IS NOT NULL
+		UNION ALL SELECT 'accounts', id, COALESCE(NULLIF(email, ''), phone), deleted_at FROM users WHERE deleted_at IS NOT NULL
 		ORDER BY deleted_at DESC LIMIT 200`)
 	if err != nil {
 		return err
@@ -163,7 +163,7 @@ func (a *App) restoreAccount(w http.ResponseWriter, r *http.Request, _ Profile) 
 	err := a.execOne(w, r, `UPDATE users SET deleted_at = NULL WHERE id = $1 AND deleted_at IS NOT NULL`, r.PathValue("id"))
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" {
-		return apiError{http.StatusConflict, "Email akun ini sudah dipakai akun lain."}
+		return apiError{http.StatusConflict, "Email atau nomor HP akun ini sudah dipakai akun lain."}
 	}
 	return err
 }

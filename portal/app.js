@@ -126,11 +126,12 @@ async function loadStore() {
 }
 
 function accountRow(account) {
+  const contact = [account.phone, account.email].filter(Boolean).join(' · ');
   const badge = (text, tone = '') => el('span', { className: `badge ${tone}`, textContent: text });
   const status = !account.is_approved ? badge('menunggu persetujuan', 'warn') : account.is_active ? '' : badge('nonaktif', 'danger');
   const row = el('li', {}, el('div', { className: 'who' },
-    el('span', {}, el('strong', { textContent: account.full_name || account.email }), badge(account.role), status),
-    el('small', { textContent: account.email })));
+    el('span', {}, el('strong', { textContent: account.full_name || contact }), badge(account.role), status),
+    el('small', { textContent: contact })));
   if (account.id === me.id) return row;
   const actions = el('div', { className: 'actions' });
   row.append(actions);
@@ -144,13 +145,20 @@ function accountRow(account) {
     await loadStore();
   });
   button('Ganti password', async () => {
-    const password = prompt(`Password baru untuk ${account.email} (min 8, huruf dan angka).`);
+    const password = prompt(`Password baru untuk ${contact} (min 8, huruf dan angka).`);
     if (!password) return;
     await api('PUT', `/profiles/${account.id}/password`, { password });
     say('Password diganti. Akun itu harus masuk ulang di semua HP.');
   });
+  button('Ganti nomor HP', async () => {
+    const phone = prompt(`Nomor HP baru untuk ${account.full_name || contact}. Nomor ini dipakai untuk masuk.`, account.phone);
+    if (!phone) return;
+    await api('PATCH', `/profiles/${account.id}`, { phone });
+    await loadStore();
+    say('Nomor HP diganti. Pakai nomor baru untuk masuk.');
+  });
   button('Hapus', async () => {
-    if (!confirm(`Hapus akun ${account.email}?`)) return;
+    if (!confirm(`Hapus akun ${contact}?`)) return;
     await api('DELETE', `/profiles/${account.id}`);
     await loadStore();
   }, 'danger');
@@ -179,8 +187,8 @@ onSubmit('#lupa', async (form, input) => {
   say('Jika email terdaftar, link reset sudah dikirim.');
 });
 
-onSubmit('#add-cashier', async (form, input) => {
-  await api('POST', '/profiles', { ...input, role: 'kasir', store_id: store.id });
+onSubmit('#add-cashier', async (form, { contact, ...input }) => {
+  await api('POST', '/profiles', { ...input, [contact.includes('@') ? 'email' : 'phone']: contact, role: 'kasir', store_id: store.id });
   form.reset();
   await loadStore();
   say('Kasir ditambahkan dan bisa langsung masuk di aplikasi.');

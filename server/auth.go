@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -27,16 +28,17 @@ type Profile struct {
 	ID         string  `json:"id"`
 	StoreID    *string `json:"store_id"`
 	Email      string  `json:"email"`
+	Phone      string  `json:"phone"`
 	FullName   string  `json:"full_name"`
 	Role       string  `json:"role"`
 	IsActive   bool    `json:"is_active"`
 	IsApproved bool    `json:"is_approved"`
 }
 
-const profileColumns = `u.id, u.store_id, u.email, u.full_name, u.role, u.is_active, u.is_approved`
+const profileColumns = `u.id, u.store_id, u.email, u.phone, u.full_name, u.role, u.is_active, u.is_approved`
 
 func (p *Profile) fields() []any {
-	return []any{&p.ID, &p.StoreID, &p.Email, &p.FullName, &p.Role, &p.IsActive, &p.IsApproved}
+	return []any{&p.ID, &p.StoreID, &p.Email, &p.Phone, &p.FullName, &p.Role, &p.IsActive, &p.IsApproved}
 }
 
 func normalizeEmail(email string) (string, error) {
@@ -45,6 +47,33 @@ func normalizeEmail(email string) (string, error) {
 		return "", apiError{http.StatusBadRequest, "Format email tidak valid."}
 	}
 	return email, nil
+}
+
+// normalizePhone menyamakan 0812…, 62812…, dan +62 812-… menjadi 0812….
+// Sama dengan aturan AuthManager.isContactValid di app.
+func normalizePhone(phone string) (string, error) {
+	phone = strings.NewReplacer(" ", "", "-", "", ".", "", "(", "", ")", "", "+", "").Replace(phone)
+	if rest, ok := strings.CutPrefix(phone, "62"); ok {
+		phone = "0" + strings.TrimPrefix(rest, "0")
+	}
+	if !phonePattern.MatchString(phone) {
+		return "", apiError{http.StatusBadRequest, "Nomor HP tidak valid. Contoh: 081234567890."}
+	}
+	return phone, nil
+}
+
+var phonePattern = regexp.MustCompile(`^08[0-9]{8,11}$`)
+
+// duplicateContact menerjemahkan pelanggaran indeks unik users.
+func duplicateContact(err error) error {
+	var pg *pgconn.PgError
+	if !errors.As(err, &pg) || pg.Code != "23505" {
+		return err
+	}
+	if pg.ConstraintName == "users_phone_key" {
+		return apiError{http.StatusConflict, "Nomor HP sudah terdaftar."}
+	}
+	return apiError{http.StatusConflict, "Email sudah terdaftar."}
 }
 
 // Sama dengan aturan AuthManager.isPasswordStrong di app; 72 byte adalah batas bcrypt.
@@ -63,28 +92,36 @@ type execer interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func insertUser(ctx context.Context, db execer, fullName, email, password, role string, storeID *string, approved bool) (Profile, error) {
+// insertUser butuh nomor HP, email, atau keduanya.
+func insertUser(ctx context.Context, db execer, fullName, email, phone, password, role string, storeID *string, approved bool) (Profile, error) {
 	var p Profile
-	email, err := normalizeEmail(email)
-	if err != nil {
-		return p, err
+	var err error
+	email, phone = strings.TrimSpace(email), strings.TrimSpace(phone)
+	if email == "" && phone == "" {
+		return p, apiError{http.StatusBadRequest, "Isi nomor HP atau email."}
+	}
+	if email != "" {
+		if email, err = normalizeEmail(email); err != nil {
+			return p, err
+		}
+	}
+	if phone != "" {
+		if phone, err = normalizePhone(phone); err != nil {
+			return p, err
+		}
 	}
 	hash, err := hashPassword(password)
 	if err != nil {
 		return p, err
 	}
-	err = db.QueryRow(ctx, `INSERT INTO users AS u (email, password_hash, full_name, role, store_id, is_approved)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING `+profileColumns,
-		email, hash, strings.TrimSpace(fullName), role, storeID, approved).Scan(p.fields()...)
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" {
-		return p, apiError{http.StatusConflict, "Email sudah terdaftar."}
-	}
-	return p, err
+	err = db.QueryRow(ctx, `INSERT INTO users AS u (email, password_hash, full_name, role, store_id, is_approved, phone)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING `+profileColumns,
+		email, hash, strings.TrimSpace(fullName), role, storeID, approved, phone).Scan(p.fields()...)
+	return p, duplicateContact(err)
 }
 
 func (a *App) createSuperAdmin(ctx context.Context, email, password string) error {
-	_, err := insertUser(ctx, a.db, "Super Admin", email, password, "super_admin", nil, true)
+	_, err := insertUser(ctx, a.db, "Super Admin", email, "", password, "super_admin", nil, true)
 	return err
 }
 
@@ -133,9 +170,9 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) error {
 		FullName string `json:"full_name"`
 		Email    string `json:"email"`
 		Password string `json:"password"`
+		Phone    string `json:"phone"`
 		// Diisi oleh portal: daftar sebagai tenant baru (toko + admin pemilik).
 		StoreName string `json:"store_name"`
-		Phone     string `json:"phone"`
 	}
 	if err := decode(w, r, maxBody, &in); err != nil {
 		return err
@@ -145,7 +182,7 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) error {
 	}
 	storeName := strings.TrimSpace(in.StoreName)
 	if storeName == "" {
-		if _, err := insertUser(r.Context(), a.db, in.FullName, in.Email, in.Password, "kasir", nil, false); err != nil {
+		if _, err := insertUser(r.Context(), a.db, in.FullName, in.Email, in.Phone, in.Password, "kasir", nil, false); err != nil {
 			return err
 		}
 		return noContent(w)
@@ -169,7 +206,7 @@ func (a *App) registerTenant(ctx context.Context, storeName, phone, fullName, em
 		Scan(&storeID); err != nil {
 		return err
 	}
-	if _, err := insertUser(ctx, tx, fullName, email, password, "admin", &storeID, false); err != nil {
+	if _, err := insertUser(ctx, tx, fullName, email, phone, password, "admin", &storeID, false); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO store_crm (store_id, contact_name, contact_phone) VALUES ($1, $2, $3)`,
@@ -179,26 +216,30 @@ func (a *App) registerTenant(ctx context.Context, storeName, phone, fullName, em
 	return tx.Commit(ctx)
 }
 
-// Dipakai saat email tidak terdaftar, supaya lama respons tidak membocorkan keberadaan akun.
+// Dipakai saat akun tidak terdaftar, supaya lama respons tidak membocorkan keberadaan akun.
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("tidak-dipakai"), bcrypt.DefaultCost)
 
 func (a *App) login(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
-		Email    string `json:"email"`
+		Email    string `json:"email"` // berisi email atau nomor HP; namanya dipertahankan untuk aplikasi lama
 		Password string `json:"password"`
 	}
 	if err := decode(w, r, maxBody, &in); err != nil {
 		return err
 	}
-	email := strings.ToLower(strings.TrimSpace(in.Email))
-	// Batas per IP mencegah percobaan dengan email yang diganti-ganti.
-	if !a.limiter.allow("login:"+clientIP(r), 100) || !a.limiter.allow("login:"+clientIP(r)+":"+email, 10) {
+	contact := strings.ToLower(strings.TrimSpace(in.Email))
+	if !strings.Contains(contact, "@") {
+		contact, _ = normalizePhone(contact) // tidak valid = "", tidak cocok dengan akun mana pun
+	}
+	// Batas per IP mencegah percobaan dengan akun yang diganti-ganti.
+	if !a.limiter.allow("login:"+clientIP(r), 100) || !a.limiter.allow("login:"+clientIP(r)+":"+contact, 10) {
 		return errTooMany
 	}
 
 	var p Profile
 	var hash string
-	err := a.db.QueryRow(r.Context(), `SELECT `+profileColumns+`, u.password_hash FROM users u WHERE u.email = $1 AND u.deleted_at IS NULL`, email).
+	err := a.db.QueryRow(r.Context(), `SELECT `+profileColumns+`, u.password_hash FROM users u 
+		WHERE $1 <> '' AND (u.email = $1 OR u.phone = $1) AND u.deleted_at IS NULL`, contact).
 		Scan(append(p.fields(), &hash)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		hash = string(dummyHash)
@@ -206,7 +247,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || p.ID == "" {
-		return apiError{http.StatusUnauthorized, "Email atau password salah."}
+		return apiError{http.StatusUnauthorized, "Nomor HP/email atau password salah."}
 	}
 	if !p.IsActive {
 		return apiError{http.StatusForbidden, "Akun dinonaktifkan. Hubungi admin."}

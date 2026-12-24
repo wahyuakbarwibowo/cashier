@@ -11,7 +11,7 @@ Sejak v3.0.0 aplikasi berjalan sebagai **SaaS multi-tenant**: kasir dan admin me
 ---
 
 ### ✨ Fitur Utama
-*   **🔐 Login & Multi-Role**: Autentikasi email/password lewat API sendiri dengan role `super_admin` (pemilik), `admin` (pemilik toko), dan `kasir`; sesi tetap aktif antar buka aplikasi.
+*   **🔐 Login & Multi-Role**: Autentikasi nomor HP atau email + password lewat API sendiri dengan role `super_admin` (pemilik), `admin` (pemilik toko), dan `kasir`; sesi tetap aktif antar buka aplikasi.
 *   **🛡️ Manajemen Admin di Android**: Kelola toko, akun pegawai, role, persetujuan, status aktif, dan penghapusan akun sesuai hak akses.
 *   **Retail POS**: Manajemen stok barang, barcode scanner (via kamera), transaksi kasir kilat; data produk dapat disinkronkan manual antar perangkat melalui Supabase.
 *   **PPOB & Layanan Digital**: Transaksi Pulsa, PLN, E-Wallet, BPJS, Transfer Bank, dan Game.

@@ -163,13 +163,45 @@ func TestAPI(t *testing.T) {
 	}
 
 	// Daftar tenant: toko dan admin pending; email ganda tidak meninggalkan toko yatim.
-	tenant := m{"store_name": "Toko Baru", "phone": "0800", "full_name": "Pemilik", "email": "owner@example.com", "password": "rahasia123"}
+	tenant := m{"store_name": "Toko Baru", "phone": "0812-0000-0001", "full_name": "Pemilik", "email": "owner@example.com", "password": "rahasia123"}
 	call(204, "", "POST", "/v1/auth/register", tenant, nil)
 	call(409, "", "POST", "/v1/auth/register", tenant, nil)
 	call(403, "", "POST", "/v1/auth/login", m{"email": "owner@example.com", "password": "rahasia123"}, nil)
 	call(200, root, "GET", "/v1/admin/stores", nil, &summaries)
 	if len(summaries) != 3 || summaries[0].ContactName != "Pemilik" || summaries[0].Users != 1 {
 		t.Fatalf("daftar tenant: %+v", summaries)
+	}
+
+	// Nomor HP: semua format penulisan dianggap sama, email boleh kosong.
+	hp := m{"full_name": "Tanpa Email", "phone": "+62 812-3456-7890", "password": "rahasia123", "role": "kasir", "store_id": storeA.ID}
+	var byPhone Profile
+	call(201, admin, "POST", "/v1/profiles", hp, &byPhone)
+	if byPhone.Phone != "081234567890" || byPhone.Email != "" {
+		t.Fatalf("nomor HP: %+v", byPhone)
+	}
+	login("0812 3456 7890")
+	login("6281234567890")
+	for _, wrong := range []string{"", "@", "0812", "081234567891"} {
+		call(401, "", "POST", "/v1/auth/login", m{"email": wrong, "password": "rahasia123"}, nil)
+	}
+	call(409, "", "POST", "/v1/auth/register", m{"phone": "081234567890", "password": "rahasia123"}, nil)
+	call(400, "", "POST", "/v1/auth/register", m{"phone": "12345", "password": "rahasia123"}, nil)
+	call(400, "", "POST", "/v1/auth/register", m{"password": "rahasia123"}, nil)
+	call(400, "", "POST", "/v1/auth/forgot", m{"email": "081234567890"}, nil)
+	// Akun kedua tanpa email tidak bentrok; ganti nomor memindahkan login.
+	phonePath := "/v1/profiles/" + byPhone.ID
+	call(403, other, "PATCH", phonePath, m{"phone": "081234567899"}, nil)
+	call(409, admin, "PATCH", phonePath, m{"phone": "081200000001"}, nil)
+	call(400, admin, "PATCH", phonePath, m{"phone": ""}, nil)
+	call(200, admin, "PATCH", phonePath, m{"phone": "081234567899"}, nil)
+	call(401, "", "POST", "/v1/auth/login", m{"email": "081234567890", "password": "rahasia123"}, nil)
+	login("081234567899")
+	var phoneAgain Profile
+	call(201, admin, "POST", "/v1/profiles", hp, &phoneAgain)
+	for _, id := range []string{byPhone.ID, phoneAgain.ID} {
+		if _, err := db.Exec(ctx, `DELETE FROM users WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	// Soft delete: akses berhenti dan email bisa dipakai lagi, tetapi barisnya tetap ada.

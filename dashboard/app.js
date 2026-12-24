@@ -34,6 +34,7 @@ const planLabel = (s) => s.plan + (s.plan_expires_at ? ` s.d. ${date(Date.parse(
 const isExpiring = (s) => s.plan_expires_at && Date.parse(s.plan_expires_at) < Date.now() + 7 * 86400000;
 const isDue = (store) => store.next_follow_up && store.next_follow_up <= today();
 
+const contactOf = (account) => [account.phone, account.email].filter(Boolean).join(' · ');
 const badge = (text, tone = '') => el('span', { className: `badge ${tone}`, textContent: text });
 const STAGE_TONE = { aktif: 'ok', trial: 'warn', berhenti: 'danger' };
 const empty = (text) => el('p', { className: 'empty', textContent: text });
@@ -138,12 +139,13 @@ const views = {
     return searchable(table(
       ['Akun', 'Peran', 'Toko', 'Status', 'Login terakhir', ''],
       accounts.map((a) => [
-        el('div', {}, el('strong', { textContent: a.full_name || '–' }), el('div', { className: 'muted', textContent: a.email })),
+        el('div', {}, el('strong', { textContent: a.full_name || '–' }), el('div', { className: 'muted', textContent: contactOf(a) })),
         a.role, storeName(a.store_id),
         !a.is_active ? badge('Nonaktif', 'danger') : a.is_approved ? badge('Aktif', 'ok') : badge('Menunggu', 'warn'),
         date(a.last_login_at),
         a.role === 'super_admin' ? '' : el('div', { className: 'actions' }, action(a),
-          el('button', { type: 'button', className: 'outline', textContent: 'Ganti password', onclick: () => changePassword(a) }),
+          el('button', { type: 'button', className: 'outline', textContent: 'Password', title: 'Ganti password', onclick: () => changePassword(a) }),
+          el('button', { type: 'button', className: 'outline', textContent: 'Nomor HP', title: 'Ganti nomor HP', onclick: () => changePhone(a) }),
           el('button', { type: 'button', className: 'outline danger', textContent: 'Hapus', onclick: () => deleteAccount(a) })),
       ])));
   },
@@ -226,16 +228,21 @@ function patchAccount(account, changes) {
 }
 
 function changePassword(account) {
-  const password = prompt(`Password baru untuk ${account.email} (min 8, huruf dan angka).\nSemua perangkatnya harus masuk ulang.`);
+  const password = prompt(`Password baru untuk ${contactOf(account)} (min 8, huruf dan angka).\nSemua perangkatnya harus masuk ulang.`);
   if (!password) return;
   $('#message').textContent = '';
   api('PUT', `/profiles/${account.id}/password`, { password })
-    .then(() => { $('#message').textContent = `Password ${account.email} sudah diganti.`; })
+    .then(() => { $('#message').textContent = `Password ${contactOf(account)} sudah diganti.`; })
     .catch(show);
 }
 
+function changePhone(account) {
+  const phone = prompt(`Nomor HP baru untuk ${account.full_name || contactOf(account)}. Nomor ini dipakai untuk masuk.`, account.phone);
+  if (phone) patchAccount(account, { phone });
+}
+
 function deleteAccount(account) {
-  if (!confirm(`Hapus akun ${account.email}? Akun langsung kehilangan akses; datanya tetap tersimpan di server.`)) return;
+  if (!confirm(`Hapus akun ${contactOf(account)}? Akun langsung kehilangan akses; datanya tetap tersimpan di server.`)) return;
   api('DELETE', `/profiles/${account.id}`).then(refresh).catch(show);
 }
 

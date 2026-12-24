@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -146,7 +147,7 @@ func (a *App) requestPlan(w http.ResponseWriter, r *http.Request, me Profile) er
 	if _, err := a.db.Exec(r.Context(), `WITH note AS (INSERT INTO store_notes (store_id, body) VALUES ($1, $2))
 		INSERT INTO store_crm (store_id, next_follow_up) VALUES ($1, (now() AT TIME ZONE 'Asia/Jakarta')::date)
 		ON CONFLICT (store_id) DO UPDATE SET next_follow_up = excluded.next_follow_up`,
-		storeID, fmt.Sprintf("Permintaan dari portal: paket %s (%s)", plan.Name, me.Email)); err != nil {
+		storeID, fmt.Sprintf("Permintaan dari portal: paket %s (%s)", plan.Name, cmp.Or(me.Phone, me.Email))); err != nil {
 		return err
 	}
 	return noContent(w)

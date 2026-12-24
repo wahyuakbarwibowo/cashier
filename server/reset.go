@@ -48,6 +48,9 @@ func (a *App) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	if err := decode(w, r, maxBody, &in); err != nil {
 		return err
 	}
+	if !strings.Contains(in.Email, "@") {
+		return apiError{http.StatusBadRequest, "Link reset hanya bisa dikirim ke email. Tanpa email, minta pemilik toko atau admin mengganti password Anda."}
+	}
 	if a.mail == nil {
 		return apiError{http.StatusServiceUnavailable, "Reset password lewat email belum aktif. Hubungi admin."}
 	}
