@@ -1,27 +1,32 @@
 <script>
+  import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
   import { Label } from '$lib/components/ui/label';
   import { NativeSelect } from '$lib/components/ui/native-select';
   import * as Sheet from '$lib/components/ui/sheet';
   import { Textarea } from '$lib/components/ui/textarea';
-  import { api, ask, attempt, data, date, lastDay, refresh, submit } from '$lib/data.svelte.js';
+  import { api, ask, attempt, data, date, lastDay, refresh, rupiah, submit, TONE } from '$lib/data.svelte.js';
 
   let { id = $bindable(null) } = $props();
   const store = $derived(data.stores.find((s) => s.id === id));
   let notes = $state([]);
   let backups = $state([]);
+  let ledger = $state([]);
+  let topupId = crypto.randomUUID(); // tetap sama saat dicoba ulang, supaya saldo tidak terisi dua kali
 
   $effect(() => {
     if (id) attempt(() => load(id));
   });
 
   async function load(storeId) {
-    notes = backups = [];
+    notes = backups = ledger = [];
+    topupId = crypto.randomUUID();
     const loaded = await Promise.all([
       api('GET', `/admin/stores/${storeId}/notes`), api('GET', `/admin/stores/${storeId}/backups`),
+      api('GET', `/admin/stores/${storeId}/ppob/ledger`),
     ]);
-    if (storeId === id) [notes, backups] = loaded; // toko lain mungkin sudah dibuka
+    if (storeId === id) [notes, backups, ledger] = loaded; // toko lain mungkin sudah dibuka
   }
 
   const saveCrm = submit(async (crm) => {
@@ -40,6 +45,29 @@
     form.reset();
     notes = await api('GET', `/admin/stores/${id}/notes`);
   }, 'Catatan ditambahkan.');
+
+  const togglePpob = () => attempt(async () => {
+    await api('PUT', `/admin/stores/${id}/ppob`, { enabled: !store.ppob_enabled });
+    await refresh();
+  }, store.ppob_enabled ? 'PPOB dimatikan.' : 'PPOB dinyalakan.');
+
+  async function topup(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const { amount, note } = Object.fromEntries(new FormData(form));
+    const { name, ppob_balance } = store;
+    const yes = await ask({
+      title: `${amount < 0 ? 'Kurangi' : 'Isi'} saldo ${name}?`, confirm: 'Simpan',
+      description: `${rupiah(Number(amount))}. Saldo menjadi ${rupiah(ppob_balance + Number(amount))}.`,
+    });
+    if (yes) attempt(async () => {
+      await api('POST', `/admin/stores/${id}/ppob/topup`, { id: topupId, amount: Number(amount), note });
+      topupId = crypto.randomUUID();
+      form.reset();
+      ledger = await api('GET', `/admin/stores/${id}/ppob/ledger`);
+      await refresh();
+    }, 'Saldo diperbarui.');
+  }
 
   async function activate(version) {
     const yes = await ask({
@@ -128,6 +156,37 @@
           </div>
           <Button type="submit" class="justify-self-start">Simpan paket</Button>
         </form>
+
+        <section id="ppob">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-semibold">
+              PPOB online <Badge class={store.ppob_enabled ? TONE.ok : TONE.warn}>{store.ppob_enabled ? 'Aktif' : 'Mati'}</Badge>
+            </h3>
+            <Button variant="outline" size="sm" onclick={togglePpob}>{store.ppob_enabled ? 'Matikan PPOB' : 'Nyalakan PPOB'}</Button>
+          </div>
+          <p>Saldo toko: <strong class="tabular-nums">{rupiah(store.ppob_balance)}</strong></p>
+          <form id="topup" class="grid gap-3 sm:grid-cols-[1fr_1fr_auto]" onsubmit={topup}>
+            <Input name="amount" type="number" step="1" required placeholder="Nominal, mis. 100000" aria-label="Nominal isi saldo" />
+            <Input name="note" placeholder="Catatan, mis. transfer BCA" aria-label="Catatan isi saldo" />
+            <Button type="submit">Isi saldo</Button>
+          </form>
+          <ul id="ledger" class="grid gap-2 text-sm">
+            {#each ledger as entry (entry.id)}
+              <li class="flex justify-between gap-3">
+                <span class="min-w-0 break-words">
+                  {{ topup: 'Isi saldo', purchase: 'Pembelian', refund: 'Pengembalian' }[entry.kind]}
+                  <span class="text-muted-foreground block text-xs">{new Date(entry.created_at).toLocaleString('id-ID')} · {entry.note}</span>
+                </span>
+                <span class="text-right tabular-nums">
+                  {rupiah(entry.amount)}
+                  <span class="text-muted-foreground block text-xs">sisa {rupiah(entry.balance_after)}</span>
+                </span>
+              </li>
+            {:else}
+              <li class="text-muted-foreground">Belum ada mutasi saldo.</li>
+            {/each}
+          </ul>
+        </section>
 
         <section>
           <h3 class="font-semibold">Riwayat follow-up</h3>

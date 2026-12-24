@@ -8,11 +8,13 @@
   import Deleted from './Deleted.svelte';
   import Login from './Login.svelte';
   import Overview from './Overview.svelte';
+  import Ppob from './Ppob.svelte';
   import Stores from './Stores.svelte';
 
   const views = {
     ringkasan: { title: 'Ringkasan', description: 'Kondisi semua toko hari ini.', component: Overview },
     toko: { title: 'Toko & CRM', description: 'Kelola paket, kontak, dan jadwal follow-up.', component: Stores },
+    ppob: { title: 'PPOB', description: 'Deposit Digiflazz dan transaksi semua toko.', component: Ppob },
     akun: { title: 'Akun', description: 'Setujui pendaftar dan atur akses.', component: Accounts },
     terhapus: { title: 'Terhapus', description: 'Toko dan akun yang dihapus masih bisa dipulihkan.', component: Deleted },
   };
