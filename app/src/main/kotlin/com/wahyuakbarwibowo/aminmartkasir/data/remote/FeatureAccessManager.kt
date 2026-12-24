@@ -5,10 +5,13 @@ import com.wahyuakbarwibowo.aminmartkasir.data.remote.model.StoreFeatureFlag
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 enum class PaidFeature(val key: String, val label: String) {
     PRODUCT_SYNC("cloud_product_sync", "Sinkronisasi cloud"),
-    CLOUD_BACKUP("cloud_backup", "Backup cloud")
+    CLOUD_BACKUP("cloud_backup", "Backup cloud"),
+    /** Dinyalakan per toko oleh super admin, tidak ikut paket. */
+    PPOB("ppob", "PPOB online")
 }
 
 fun interface FeatureAccess {
@@ -42,6 +45,15 @@ object FeatureAccessManager : FeatureAccess {
         if (cached.none { it.featureKey == feature.key && it.isActive() }) {
             throw FeatureNotAvailableException(feature)
         }
+    }
+
+    suspend fun isEnabled(storeId: String, feature: PaidFeature): Boolean = try {
+        requireFeature(storeId, feature)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
     }
 
     private fun readCached(storeId: String): List<StoreFeatureFlag> = runCatching {

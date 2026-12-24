@@ -257,6 +257,13 @@ fun DigitalHistoryItem(
                     text = history.phoneNumber ?: "-",
                     style = MaterialTheme.typography.bodyMedium
                 )
+                if (history.status != "success") {
+                    Text(
+                        text = if (history.status == "pending") "Sedang diproses" else "Gagal",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (history.status == "pending") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
+                    )
+                }
                 Text(
                     text = history.createdAt?.let { 
                         try {

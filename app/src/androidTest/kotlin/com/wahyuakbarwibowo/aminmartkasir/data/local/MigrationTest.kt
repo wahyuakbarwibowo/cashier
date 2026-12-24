@@ -17,7 +17,7 @@ class MigrationTest {
         AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12,
         AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15,
         AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17,
-        AppDatabase.MIGRATION_17_18
+        AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19
     )
 
     @get:Rule
@@ -26,7 +26,7 @@ class MigrationTest {
     @Test
     fun migrateFrom10ToLatestMatchesSchema() {
         helper.createDatabase(db, 10).close()
-        helper.runMigrationsAndValidate(db, 18, true, *migrations).close()
+        helper.runMigrationsAndValidate(db, 19, true, *migrations).close()
     }
 
     @Test
@@ -39,15 +39,17 @@ class MigrationTest {
             execSQL("INSERT INTO customers (id, name, points) VALUES (1, 'Budi', 0)")
             execSQL("INSERT INTO receivables (id, customerId, amount, paidAmount, status) VALUES (1, 1, 5000, 5000, 'paid')")
             execSQL("INSERT INTO payment_methods (id, name, sortOrder) VALUES (1, 'Tunai', 0), (2, 'QRIS BCA', 1)")
+            execSQL("INSERT INTO phone_history (id, category, amount, costPrice, sellingPrice, profit, paid) VALUES (1, 'PULSA', 0, 0, 0, 0, 0)")
             close()
         }
 
-        val migrated = helper.runMigrationsAndValidate(db, 18, true, *migrations)
+        val migrated = helper.runMigrationsAndValidate(db, 19, true, *migrations)
 
         assertEquals(listOf(7, 0, null), migrated.ints("SELECT syncedStock FROM products ORDER BY id"))
         assertEquals(listOf(1, 0), migrated.ints("SELECT isCash FROM payment_methods ORDER BY id"))
 
         assertEquals(listOf(0), migrated.ints("SELECT isDeleted FROM customers"))
+        assertEquals(listOf(1), migrated.ints("SELECT status = 'success' FROM phone_history"))
 
         migrated.execSQL("PRAGMA foreign_keys = ON")
         migrated.execSQL("DELETE FROM customers WHERE id = 1")

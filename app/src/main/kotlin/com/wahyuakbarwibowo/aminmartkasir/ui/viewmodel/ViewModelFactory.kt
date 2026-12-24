@@ -32,6 +32,7 @@ class ViewModelFactory(
     private val digitalProductRepository = DigitalProductRepository(database.digitalProductDao())
     private val digitalCategoryRepository = DigitalCategoryRepository(database.digitalCategoryDao())
     private val phoneHistoryRepository = PhoneHistoryRepository(database.phoneHistoryDao())
+    private val ppobRepository = PpobRepository(database.phoneHistoryDao(), storeId)
     private val shopProfileRepository = ShopProfileRepository(database.shopProfileDao())
     private val backupRepository = BackupRepository(database)
     private val shiftRepository = ShiftRepository(database.shiftDao())
@@ -104,7 +105,16 @@ class ViewModelFactory(
             }
             modelClass.isAssignableFrom(DigitalReportDetailViewModel::class.java) -> {
                 DigitalReportDetailViewModel(
-                    phoneHistoryRepository = phoneHistoryRepository
+                    phoneHistoryRepository = phoneHistoryRepository,
+                    ppobRepository = ppobRepository
+                ) as T
+            }
+            modelClass.isAssignableFrom(PpobViewModel::class.java) -> {
+                PpobViewModel(
+                    ppobRepository = ppobRepository,
+                    paymentMethodRepository = paymentMethodRepository,
+                    customerRepository = customerRepository,
+                    prefs = context.getSharedPreferences("ppob:$storeId", Context.MODE_PRIVATE)
                 ) as T
             }
             modelClass.isAssignableFrom(StockHistoryViewModel::class.java) -> {

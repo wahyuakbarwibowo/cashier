@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wahyuakbarwibowo.aminmartkasir.data.local.entity.PhoneHistoryEntity
 import com.wahyuakbarwibowo.aminmartkasir.data.repository.PhoneHistoryRepository
+import com.wahyuakbarwibowo.aminmartkasir.data.repository.PpobRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -15,7 +16,8 @@ data class DigitalReportDetailUiState(
 )
 
 class DigitalReportDetailViewModel(
-    private val phoneHistoryRepository: PhoneHistoryRepository
+    private val phoneHistoryRepository: PhoneHistoryRepository,
+    private val ppobRepository: PpobRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DigitalReportDetailUiState())
@@ -25,7 +27,11 @@ class DigitalReportDetailViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isLoading = true) }
             try {
-                val detail = phoneHistoryRepository.getPhoneHistoryById(reportId)
+                var detail = phoneHistoryRepository.getPhoneHistoryById(reportId)
+                if (detail?.status == "pending") {
+                    ppobRepository.syncPending()
+                    detail = phoneHistoryRepository.getPhoneHistoryById(reportId)
+                }
                 if (detail != null) {
                     _uiState.update { 
                         it.copy(

@@ -50,7 +50,8 @@ fun DigitalReportDetailScreen(
                 },
                 windowInsets = WindowInsets.statusBars,
                 actions = {
-                    if (history != null) {
+                    // Struk hanya untuk transaksi yang sudah pasti berhasil.
+                    if (history?.status == "success") {
                         IconButton(onClick = { showPrinterDialog = true }) {
                             Icon(Icons.Default.Print, contentDescription = "Cetak")
                         }
@@ -104,6 +105,14 @@ fun DigitalReportDetailScreen(
                         HorizontalDivider()
                         
                         DetailRow("No. Transaksi", "#TRX-DIG-${history.id}")
+                        DetailRow(
+                            "Status",
+                            when (history.status) {
+                                "pending" -> "Sedang diproses"
+                                "failed" -> "Gagal"
+                                else -> "Berhasil"
+                            }
+                        )
                         DetailRow("Waktu", history.createdAt ?: "-")
                         DetailRow("Kategori", history.category)
                         DetailRow("Provider", history.provider ?: "-")

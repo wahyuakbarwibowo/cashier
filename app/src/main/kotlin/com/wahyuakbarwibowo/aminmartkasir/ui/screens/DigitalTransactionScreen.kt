@@ -36,6 +36,9 @@ import androidx.lifecycle.ViewModelProvider.Factory
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wahyuakbarwibowo.aminmartkasir.data.local.entity.*
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.AuthManager
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.FeatureAccessManager
+import com.wahyuakbarwibowo.aminmartkasir.data.remote.PaidFeature
 import com.wahyuakbarwibowo.aminmartkasir.ui.viewmodel.DigitalTransactionViewModel
 import com.wahyuakbarwibowo.aminmartkasir.utils.CurrencyUtils.formatCurrency
 import java.math.BigDecimal
@@ -61,6 +64,7 @@ private val CategoryColors = mapOf(
 fun DigitalTransactionScreen(
     onNavigateBack: () -> Unit,
     onNavigateToHistory: () -> Unit,
+    onNavigateToPpob: () -> Unit,
     onOpenDrawer: () -> Unit,
     viewModelFactory: Factory? = null,
     viewModel: DigitalTransactionViewModel = viewModel(factory = viewModelFactory)
@@ -72,6 +76,11 @@ fun DigitalTransactionScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val authState by AuthManager.state.collectAsStateWithLifecycle()
+    val storeId = (authState as? AuthManager.UiState.Authenticated)?.profile?.storeId
+    val ppobEnabled by produceState(false, storeId) {
+        value = storeId != null && FeatureAccessManager.isEnabled(storeId, PaidFeature.PPOB)
+    }
     
     Scaffold(
         topBar = {
@@ -130,6 +139,19 @@ fun DigitalTransactionScreen(
                     state = listState,
                     contentPadding = PaddingValues(bottom = 80.dp)
                 ) {
+                    if (ppobEnabled) {
+                        item {
+                            Button(
+                                onClick = onNavigateToPpob,
+                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            ) {
+                                Icon(Icons.Default.Bolt, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("PPOB Online: kirim otomatis")
+                            }
+                        }
+                    }
+
                     // Input Card Section
                     item {
                         InputSection(
