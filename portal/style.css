@@ -1,15 +1,14 @@
 /* Mengikuti desain situs di web/. Font disimpan sendiri karena CSP hanya mengizinkan berkas dari domain ini. */
 @font-face { font-family: 'Plus Jakarta Sans'; src: url(jakarta.woff2) format('woff2'); font-weight: 400 800; font-display: swap }
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #fff1f2; --band: #fff; --card: #fff; --fg: #0f172a; --muted: #ffe4e6; --muted-fg: #55637a; --line: #fecdd3;
   --brand: #e11d48; --accent: #be123c; --glass: #fffffff0; --danger: #b91c1c; --warn: #92400e; --footer: #0f172a;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000; --band: #070b16; --card: #0c1220; --fg: #f1f5f9; --muted: #2a0f1b; --muted-fg: #94a3b8; --line: #4c1526;
-    --accent: #fb7185; --glass: #000000e6; --danger: #f87171; --warn: #fbbf24; --footer: #000;
-  }
+:root.dark {
+  color-scheme: dark;
+  --bg: #000; --band: #070b16; --card: #0c1220; --fg: #f1f5f9; --muted: #2a0f1b; --muted-fg: #94a3b8; --line: #4c1526;
+  --accent: #fb7185; --glass: #000000e6; --danger: #f87171; --warn: #fbbf24; --footer: #000;
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -47,6 +46,9 @@ body > header .wrap { display: flex; justify-content: space-between; align-items
 nav { display: flex; gap: 1rem; align-items: center }
 nav a:not(.button) { font-weight: 600; text-decoration: none }
 nav .button { min-height: 2.5rem; padding: .35rem 1rem }
+#theme { flex: none; width: 2.75rem; min-height: 2.75rem; margin-left: auto; padding: 0 }
+#theme::before { content: '🌙' }
+.dark #theme::before { content: '☀️' }
 .brand { display: flex; gap: .65rem; align-items: center; font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; text-decoration: none }
 .brand span, h1 em { font-style: normal; color: transparent; background: linear-gradient(90deg, #e11d48, #f472b6); background-clip: text; -webkit-background-clip: text }
 #message { position: sticky; top: 4.75rem; z-index: 1; width: min(74rem, 100% - 2rem); margin: .75rem auto 0; padding: .8rem 1.1rem; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 14px; box-shadow: 0 12px 30px #0003 }
@@ -133,4 +135,6 @@ footer span { flex: 1 1 12rem; font-weight: 700; color: #fff }
   .cta .button { flex: 1 1 100% }
   nav { gap: .75rem }
 }
+/* Header sempit: sisakan logo, nama tetap terbaca pembaca layar. */
+@media (max-width: 26rem) { body > header .wrap, nav { gap: .5rem } .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
